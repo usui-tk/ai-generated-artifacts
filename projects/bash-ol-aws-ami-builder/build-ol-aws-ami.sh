@@ -241,9 +241,11 @@ log_external() {
       "$(date '+%Y-%m-%d %H:%M:%S')" "${script}" "${line}"
     # Record the latest LIVE orchestrator line so the Phase-5 heartbeat can show
     # "what build-image.sh is doing now". NOTE: the in-guest provision.sh output
-    # (install-ena-driver.sh's [ena-driver] lines) is swallowed by virt-customize
-    # until/unless the guest script fails, so it is NOT a live signal -- only this
-    # orchestrator stream is. Best-effort, single overwrite (latest wins).
+    # (install-ena-driver.sh's [ena-driver] lines) goes to the guest's
+    # /tmp/builder.log, which virt-customize prints only if the guest script
+    # fails (upstream copies it to the VM directory either way; SPEC D.35), so it
+    # is NOT a live signal -- only this orchestrator stream is. Best-effort,
+    # single overwrite (latest wins).
     if [[ -n "${BUILD_STAGE_FILE:-}" ]]; then
       printf '%s\n' "[${script}] ${line}" > "${BUILD_STAGE_FILE}" 2>/dev/null || true
     fi
@@ -5842,8 +5844,9 @@ phase6_nitro_readiness_check() {
     # carries no modinfo version field (true for OL7/OL8 in-tree ENA).
     log_info "  ENA Driver (Kernel in-box) - ${inbox_disp}"
     log_info "  ENA Driver (Self-Build)    - ${self_disp}"
-    # D.34: the in-guest boot-default guard's record (the only view of it on a
-    # successful build -- virt-customize swallows guest output). OL8-OL10.
+    # D.34: the in-guest boot-default guard's record (a successful build shows
+    # no guest output on the console; the full log is the VM directory's
+    # builder.log -- D.35). OL8-OL10.
     if [[ "${OL_MAJOR_VERSION}" -ge 8 && "${ENA_DRIVER_BUILD}" -eq 1 ]]; then
       local bd_rec bd_line
       if bd_rec="$(ena_boot_default_record "$(dirname "${img}")")"; then

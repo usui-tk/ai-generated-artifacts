@@ -133,10 +133,11 @@ INSECURE_TLS="${INSECURE_TLS:-0}"
 # ENA_BOOT_DEFAULT_RECORD: optional file that the boot-default guard (below)
 # also writes its lines to. The AMI pipeline (OL8-OL10) points it into
 # upstream's /.build-info, which build-image.sh copies out to the host VM
-# directory after provisioning and then deletes from the image -- the only
-# channel that survives a SUCCESSFUL build, whose guest output virt-customize
-# swallows; Phase 6 prints it ([OLAWS-ENA03]). Empty (default; standalone use)
-# = log lines only, nothing written.
+# directory after provisioning and then deletes from the image. A SUCCESSFUL
+# build shows no guest output on the host console (virt-customize sends it to
+# the guest's /tmp/builder.log, which upstream copies to the VM directory as
+# builder.log -- SPEC D.35), so Phase 6 prints this record ([OLAWS-ENA03]).
+# Empty (default; standalone use) = log lines only, nothing written.
 ENA_BOOT_DEFAULT_RECORD="${ENA_BOOT_DEFAULT_RECORD:-}"
 # /etc/sysconfig/kernel, overridable for the t026 fixtures only (DEFAULTKERNEL
 # is read for the diagnostic lines; the guard never writes it).
@@ -153,11 +154,13 @@ BOOT_DEFAULT_KVER0=""
 _env_tag() { if [[ "${ENA_BUILDTEST}" == "1" ]]; then printf '[buildtest]'; fi; }
 log() { echo "[ena-driver]$(_env_tag) $*"; }
 # Greppable build-stage breadcrumb. Distinct from log() so the host wrapper (and
-# a human reading a failed build) can pick out the phase boundaries. NOTE: the
-# guest provisioning output is swallowed by virt-customize on a SUCCESSFUL build
-# (see dump_build_diag) -- these breadcrumbs surface on the failure path (where
-# they pin which sub-step broke) and in the preserved make.log context, not as a
-# live host signal. Live host-side progress comes from the wrapper heartbeat.
+# a human reading a failed build) can pick out the phase boundaries. NOTE: on a
+# SUCCESSFUL build the guest provisioning output never reaches the host console
+# (see dump_build_diag); it lands in the guest's /tmp/builder.log, which
+# upstream copies to the VM directory as builder.log (SPEC D.35). So these
+# breadcrumbs surface on the failure path (where they pin which sub-step broke)
+# and in that builder.log afterwards, not as a live host signal. Live host-side
+# progress comes from the wrapper heartbeat.
 stage() { echo "[ena-driver]$(_env_tag)[stage] $*"; }
 die() {
   echo "[ena-driver]$(_env_tag)[ERROR] $*" >&2
@@ -308,24 +311,22 @@ _ena_first_make_error() {
   grep -m1 ' error:' "${ml}" 2>/dev/null | sed 's/^.*error: //' | head -c 200 || true
 }
 
-# On a SUCCESSFUL build the guest provisioning output is swallowed by
-# virt-customize (see dump_build_diag), so the DKMS make.log -- the only record
-# of what the compile actually did -- would be lost. Copy it to a stable path
-# that ships inside the produced AMI, so it can be inspected post-hoc on a
-# launched instance. Best-effort: never the cause of a new failure. (On a FAILED
-# build, dump_build_diag already surfaces the same make.log to the host log.)
+# On a SUCCESSFUL build, name where the DKMS make.log -- the record of what the
+# compile actually did -- can be read post-hoc on a launched instance. dkms
+# itself keeps it in the module's tree (dkms 3.x: /var/lib/dkms/amzn-drivers/
+# <ver>/<kver>/<arch>/log/make.log), and that tree ships in the AMI: none of
+# virt-sysprep's default operations touches /var/lib/dkms. No copy is made: an
+# earlier copy into /var/log never shipped, because virt-sysprep's default
+# "logfiles" operation deletes /var/log/*.log* (SPEC D.35). Log only; never the
+# cause of a new failure. (On a FAILED build, dump_build_diag already surfaces
+# the same make.log to the host log.)
 record_make_log() {
-  local dest="/var/log/ol-aws-ami-builder-ena-make.log" ml
+  local ml
   ml="$(find "/var/lib/dkms/amzn-drivers/${ena_version:-}" -name 'make.log' 2>/dev/null | head -1 || true)"
   if [[ -n "${ml}" && -f "${ml}" ]]; then
-    mkdir -p "$(dirname "${dest}")" 2>/dev/null || true
-    if cp -f "${ml}" "${dest}" 2>/dev/null; then
-      stage "preserved DKMS make.log -> ${dest} (ships in the AMI for post-hoc inspection)"
-    else
-      log "[make.log] could not copy ${ml} -> ${dest}"
-    fi
+    stage "DKMS make.log kept at ${ml} (ships in the AMI for post-hoc inspection)"
   else
-    log "[make.log] no DKMS make.log under /var/lib/dkms/amzn-drivers/${ena_version:-} (nothing to preserve)"
+    log "[make.log] no DKMS make.log under /var/lib/dkms/amzn-drivers/${ena_version:-}"
   fi
 }
 

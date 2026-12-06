@@ -6,9 +6,12 @@
 # Guards the OL7 build-log visibility work (handoff B.1.5 feedback (4)):
 #   C  install-ena-driver.sh emits greppable [ena-driver][stage] breadcrumbs at
 #      the phase boundaries (esp. dkms add/build/install -- the long quiet step).
-#   D  record_make_log() preserves the DKMS make.log to a stable in-image path
-#      on a successful build (guest output is swallowed by virt-customize on
-#      success), invoked on the DKMS success path.
+#   D  record_make_log(), invoked on the DKMS success path, names where dkms
+#      keeps the make.log (its own tree under /var/lib/dkms, which ships in the
+#      AMI) and copies nothing: the former copy into /var/log never shipped,
+#      because virt-sysprep's default "logfiles" operation deletes
+#      /var/log/*.log* (SPEC D.35). Structural pins + the function run
+#      extracted against a stub find.
 #   B  the wrapper records the latest LIVE orchestrator line to BUILD_STAGE_FILE
 #      (in log_external) and the Phase-5 heartbeat shows it as "stage: ...".
 #   A  the heartbeat assembles each tick into one string and emits a single
@@ -52,13 +55,54 @@ assert_in "${INST}" 'stage "dkms install for' \
 assert_in "${INST}" 'stage "downloading amzn-drivers' \
   "buildvis: [stage] breadcrumb at source download"
 
-# ---- D: success-path make.log preservation (installer) ---------------------
+# ---- D: success-path make.log location (installer; SPEC D.35) --------------
 assert_in "${INST}" '^record_make_log\(\) \{' \
   "buildvis: record_make_log() defined in installer"
-assert_in "${INST}" '/var/log/ol-aws-ami-builder-ena-make\.log' \
-  "buildvis: record_make_log targets the stable in-image make.log path"
 assert_in "${INST}" '^[[:space:]]*record_make_log[[:space:]]*$' \
   "buildvis: record_make_log invoked on the DKMS success path"
+assert_not_in "${INST}" 'ol-aws-ami-builder-ena-make' \
+  "buildvis: no /var/log copy target (virt-sysprep logfiles deletes /var/log/*.log*)"
+rml_body="$(sed -n '/^record_make_log() {/,/^}/p' "${INST}")"
+assert_eq "0" "$(grep -c -E '(^|[[:space:];|&])(cp|mv|install|cat|tee|dd)[[:space:]]' <<<"${rml_body}")" \
+  "buildvis: record_make_log copies nothing (log only)"
+
+# Behavioural: the real function, extracted, with stub stage/log/find. The
+# stub find records its arguments and prints FIX_ML (a real file) when set.
+rml_case() {  # $1 = path find returns ("" = none); prints rc, find args, output
+  local fx; fx="$(mktemp -d)"
+  (
+    # Stubs and the version are used by the extracted record_make_log only
+    # (indirectly), hence the directive over the whole group.
+    # shellcheck disable=SC2329,SC2034
+    {
+      stage() { echo "[ena-driver][stage] $*"; }
+      log() { echo "[ena-driver] $*"; }
+      find() { printf '%s\n' "$*" > "${fx}/args"; [[ -z "${FIX_ML}" ]] || printf '%s\n' "${FIX_ML}"; }
+      ena_version="2.18.0"
+    }
+    eval "${rml_body}"
+    FIX_ML="$1"
+    out="$(record_make_log 2>&1)"; rc=$?
+    printf 'rc=%s\nargs=%s\n%s\n' "${rc}" "$(cat "${fx}/args" 2>/dev/null)" "${out}"
+  )
+  rm -rf "${fx}"
+}
+rml_tree="$(mktemp -d)"
+rml_ml="${rml_tree}/2.18.0/6.12.0-208.112.5.4.el9uek.x86_64/x86_64/log/make.log"
+mkdir -p "$(dirname "${rml_ml}")" && : > "${rml_ml}"
+rml_with="$(rml_case "${rml_ml}")"
+rml_none="$(rml_case "")"
+rm -rf "${rml_tree}"
+assert_match "${rml_with}" '^rc=0$' \
+  "buildvis: record_make_log with a DKMS make.log -> rc 0"
+assert_eq "1" "$(grep -c -F "[ena-driver][stage] DKMS make.log kept at ${rml_ml} (ships in the AMI" <<<"${rml_with}")" \
+  "buildvis: record_make_log names the DKMS-tree make.log in one [stage] line"
+assert_match "${rml_with}" '^args=/var/lib/dkms/amzn-drivers/2\.18\.0 -name make\.log$' \
+  "buildvis: record_make_log searches /var/lib/dkms/amzn-drivers/<ver>"
+assert_match "${rml_none}" '^rc=0$' \
+  "buildvis: record_make_log without a make.log -> rc 0 (best-effort)"
+assert_match "${rml_none}" '^\[ena-driver\] \[make\.log\] no DKMS make\.log under /var/lib/dkms/amzn-drivers/2\.18\.0$' \
+  "buildvis: record_make_log without a make.log -> the 'no DKMS make.log' line"
 
 # ---- B: live stage plumbing (wrapper) --------------------------------------
 assert_in "${WRAP}" 'BUILD_STAGE_FILE="\$\{WORKSPACE\}/\.build-stage"' \

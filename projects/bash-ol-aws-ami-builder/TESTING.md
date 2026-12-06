@@ -85,19 +85,19 @@ non-zero if any tier fails. It records the resolved tool versions at run time.
 
 Current fixed pass count (full toolchain present — ShellCheck (pin 0.10.0;
 re-measured green on 0.11.0 at the 2026-07-14 restamp), `ksvalidator`,
-`modinfo` (kmod), and `python3`): **921 passed, 0 skipped, 0 failed** across
+`modinfo` (kmod), and `python3`): **927 passed, 0 skipped, 0 failed** across
 **26 tiers** (B-T1 parse = 55, B-T2 ShellCheck = 50, B-T3 unit = 115,
 command-mock = 15, B-T4 kickstart = 1, env-parity = 70, idempotency = 16,
 hook-timing = 19, log-format = 12, ena-uek-detect = 16, ena-reporting = 31,
-build-visibility = 17, ena-ledger-guard = 5, ena-check-2 = 6, ena-verify = 12,
+build-visibility = 23, ena-ledger-guard = 5, ena-check-2 = 6, ena-verify = 12,
 ena-verify-results = 19, ena-bundle = 13, ssm-verdict = 32,
 awscli-verdict = 43, register-validation = 27, ena-express = 33,
 ol10-epel = 37, ol5-ena = 40, ol5-awscli = 31, ol5-build = 166,
 boot-default = 40).
 Optional-tool degradations are the only way to see a skip: without
-`ksvalidator` B-T4 contributes a skip (-> 920/1); without `modinfo` the
-ena-uek-detect inbox-report assertions fold into one skip (-> 918/1; both
-re-measured 2026-12-06 by shadowing each tool off `PATH`); without
+`ksvalidator` B-T4 contributes a skip (-> 926/1); without `modinfo` the
+ena-uek-detect inbox-report assertions fold into one skip (-> 924/1; both
+re-measured 2026-12-07 by shadowing each tool off `PATH`); without
 ShellCheck B-T2 skips; the B-T (ena-bundle) initramfs fixture builds via cpio
 **or** a self-contained `python3` newc fallback, so it no longer skips. The
 B-T1 / B-T2 counts include the six `tests/cleancore/` clean-core builders (see
@@ -311,6 +311,25 @@ AWS account; they are documented, not run by `run-all.sh`.
 > `t026`; the OL9.9 / OL10.3 boot-E2E remains pending the next real builds,
 > whose Phase 6 now prints the guard record (`[OLAWS-ENA03]`).
 
+> **Real-boot E2E note (2026-12-06, third) — the OL9.9 and OL10.3 AMIs
+> boot.** Both majors rebuilt with D.33 and D.34 in place and registered;
+> the user launched **OL9.9 on `r8id.xlarge`** and **OL10.3 on
+> `r8i-flex.xlarge`** and collected sosreports. On both: UEK
+> `6.12.0-208.112.5.4` booted as the grubby / `saved_entry` default with
+> `DEFAULTKERNEL=kernel-uek-core` and no RHCK kernel package (the D.34 state
+> did not reach the AMIs); `ena 2.18.0g` from DKMS (`extra/`); NVMe root
+> grown by cloud-init growpart + `xfs_growfs` (6.0 GB → 127 GB; the GPT
+> backup-header notice in dmesg precedes growpart, and post-boot `fdisk` /
+> `parted` are clean); **SELinux enforcing and zero AVC denials**; no failed
+> units; SSM Agent running; cloud-init done; boot ≈ 32.5 s / 34.5 s.
+> chrony uses the distribution pool, as designed (Amazon Time Sync is
+> opt-in, `[OLAWS-TIMESYNC01]`). One documented artefact was absent on both:
+> the `/var/log` copy of the ENA `make.log` — virt-sysprep's default
+> `logfiles` operation deletes `/var/log/*.log*`; the copy is gone and the
+> DKMS tree's own `make.log` (which ships) is named instead (SPEC D.35).
+> Still open from D.34: why `DEFAULTKERNEL` was `kernel-core` in the first
+> OL9.9 guest — the rebuilds' `[OLAWS-ENA03]` records carry the evidence.
+
 ## Coverage ledger
 
 Tracks which tiers exist so gaps are visible top-down (the bash analogue of the
@@ -330,7 +349,7 @@ PowerShell canon's `tested` + fixed pass count). New tests register a row.
 | B-T (log format) | L1 | implemented | `tests/t009_logformat.sh`: every timestamped channel emits **date-first** (`YYYY-MM-DD HH:MM:SS` leads, `[SEVERITY]`/source tag follows; SPEC E.1); colour-stripped match across info/warn/error/build/debug/external + a negative guard against the old tag-first order; 12 asserts |
 | B-T (ena uek-detect) | L1/L2 | implemented | `tests/t010_enaukedetect.sh`: the OL6 ENA self-build retargets the amzn-drivers Makefile UEK detection (`IS_UEK`/`ENA_KERNEL_SUBVERSION_*`) from `uname -r` to `BUILD_KERNEL` (the DKMS target), so the `kcompat.h` `page_ref_count` guard evaluates against the build target rather than the libguestfs appliance kernel; structural (present, OL6-gated, idempotency-guarded, pipe-anchored) + behavioural fixture transform + `report_inbox_ena` errexit/pipefail-survival regression (the shipped function text is extracted and run under `set -euo pipefail` against an absent in-box module - the real-guest condition that silently killed the first OL8 AMI build; skips when kmod/modinfo is absent, which is also exactly why the container matrix never caught it); 12 asserts. Compile/boot proof is B-T7/B-T8 |
 | B-T (ena reporting) | L1/L2 | implemented | `tests/t011_enareporting.sh`: the Phase 6 readiness report prints aligned, fixed-width `ENA Driver (Kernel in-box)` / `ENA Driver (Self-Build)` lines with an explicit in-tree no-version fallback; `install-ena-driver.sh` logs the in-box ENA identity before the self-build; the auto AMI name/description gain a self-built-ENA marker and the final summary prints the description + an ENA driver line; the `[OLAWS-ENA01]` hook log and the marker read the pin from `install-ena-driver.sh`'s `ENA_VERSION_OL<major>` default (no hardcoded `OL6 2.5.0` drift). Structural presence checks grep files directly (avoiding a `printf\|grep -q` SIGPIPE race under `pipefail` on the large wrapper) + behavioural pin-reader fixture; plus OL6-10 production-wiring asserts ([OLAWS-ENA02] resolver + hook gates), matrix-fidelity track pins (installer `bt_uek_repo` defaults AND the update-gate `uekr_for()` map, per-major, OL8=UEKR7 — the pair that silently diverged from real AMIs) and the `ENA_DRIVER_VERSION` user-pin wiring (x.y.z validation die, [OLAWS-ENA02] log, hook pass on every major); 31 asserts (count corrected: the previous "15" predated the production-wiring additions). AMI naming/boot proof is B-T7/B-T8 |
-| B-T (build visibility) | L1/L2 | implemented | `tests/t012_buildvisibility.sh`: OL7 build-log visibility (handoff B.1.5 feedback 4). `install-ena-driver.sh` emits greppable `[ena-driver][stage]` breadcrumbs at the phase boundaries (esp. dkms add/build/install) and `record_make_log()` preserves the DKMS make.log to `/var/log/ol-aws-ami-builder-ena-make.log` on a successful build (guest output is swallowed by virt-customize on success); the wrapper records the latest LIVE orchestrator line to `BUILD_STAGE_FILE` in `log_external` and the Phase-5 heartbeat shows it as `stage: …` (assembled into one atomic `log_progress` write); `HEARTBEAT_INTERVAL_SEC` default is 10s. Structural greps (file-direct) + a behavioural `log_external`→stage-file fixture; 17 asserts. Real OL7 build/boot proof is B-T7/B-T8 |
+| B-T (build visibility) | L1/L2 | implemented | `tests/t012_buildvisibility.sh`: OL7 build-log visibility (handoff B.1.5 feedback 4). `install-ena-driver.sh` emits greppable `[ena-driver][stage]` breadcrumbs at the phase boundaries (esp. dkms add/build/install) and `record_make_log()` names where dkms keeps the make.log on a successful build — its own tree under `/var/lib/dkms`, which ships in the AMI — and copies nothing (the former `/var/log` copy never shipped: virt-sysprep's default `logfiles` operation deletes `/var/log/*.log*`; SPEC D.35); the wrapper records the latest LIVE orchestrator line to `BUILD_STAGE_FILE` in `log_external` and the Phase-5 heartbeat shows it as `stage: …` (assembled into one atomic `log_progress` write); `HEARTBEAT_INTERVAL_SEC` default is 10s. Structural greps (file-direct), `record_make_log` run extracted against a stub `find` (with / without a make.log; the D pins negative-controlled with eight mutations), and a behavioural `log_external`→stage-file fixture; 23 asserts. Real OL7 build/boot proof is B-T7/B-T8 |
 | B-T (ena ledger guard) | L1 | implemented | `tests/t013_enaledgerguard.sh`: the matrix ledger-writer keeps an INDEPENDENT version-mismatch guard — an `ok` whose installed `ko_version` does not match the requested `ena_version` (e.g. a stale installer that fell back to the stock in-tree `ena.ko` 1.1.2) is downgraded to `fail` before it can enter the ledger, so it cannot poison the report or the kver-primary dedup gate. Extracts the real ledger-writer python out of the matrix and drives it with a synthetic results TSV; python3 only, no container/dkms/build; 5 asserts |
 | B-T (ena check-2 provenance) | L0/L1 | implemented | `tests/t014_enacheck2.sh`: Phase-6 CHECK 2 (offline image inspection) must gate its PASS on provenance, not mere module presence — the pure `_ena_check2_ok` requires the self-built `/updates`\|`/extra` module when a self-build was requested (OL6/OL7 default); the stock `/kernel` copy alone is a FAIL, while no-self-build paths (`--skip-ena-driver`, OL8+ in-distro, OL9+) accept any present module. Loads ONLY that function out of the (guarded) wrapper; 6 asserts |
 | B-T (ena verify verdict) | L0/L1 | implemented | `tests/t015_enaverify.sh`: guards the false-ok regression where EL6 `dkms` (2.4.0) returns exit 0 even on a failed in-guest compile while a stock in-tree `ena.ko` is present — success is decided from the installed MODULE VERSION via the pure `ena_buildtest_verdict`. Loads ONLY that function; no container/dkms/build; 12 asserts |

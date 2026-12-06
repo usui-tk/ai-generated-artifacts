@@ -20,6 +20,43 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Fixed (2026-12-07 — first OL9.9 / OL10.3 boot-E2E: the ENA make.log copy never shipped; SPEC D.35)
+- **Boot-E2E of the OL9.9 and OL10.3 AMIs: pass.** The user launched the
+  AMIs from the D.34 rebuilds (OL9.9 on `r8id.xlarge`, OL10.3 on
+  `r8i-flex.xlarge`) and shared sosreports. On both: the UEK
+  `6.12.0-208.112.5.4` boots as the default with
+  `DEFAULTKERNEL=kernel-uek-core` and no RHCK kernel package; `ena 2.18.0g`
+  from DKMS; the NVMe root is grown; SELinux is enforcing with zero AVC
+  denials; no failed units; SSM Agent running; cloud-init done. This settles
+  D.34's shipped-AMI question (the AMIs do not carry `kernel-core`).
+- **The ENA `make.log` copy is gone; the DKMS tree's own copy is named
+  instead.** `record_make_log` copied the DKMS `make.log` to
+  `/var/log/ol-aws-ami-builder-ena-make.log`, and SPEC / TESTING said it
+  ships in the AMI. It was absent from both AMIs: upstream's final
+  `virt-sysprep` runs every default operation, and the default `logfiles`
+  operation deletes `/var/log/*.log*`. The copy was also redundant: dkms
+  keeps the log in the module's tree
+  (`/var/lib/dkms/amzn-drivers/<ver>/<kver>/<arch>/log/make.log` on dkms
+  3.x), which no default sysprep operation touches. The function now makes
+  no copy and names that path in a `[stage]` line (user-approved plan A;
+  plan B, also exporting the log through `/.build-info`, not adopted).
+- **Correction: virt-customize does not "swallow" guest output.** On a
+  successful build it keeps the output off the host console, but writes it
+  to the guest's `/tmp/builder.log`, which upstream copies to the VM
+  directory as `builder.log`. The wording is corrected in the installer and
+  wrapper comments, the SPEC Phase-5 and Phase-6 text and D.34. The D.34
+  record (`[OLAWS-ENA03]`) stays.
+- Tests: `t012` section D rewritten — no copy target and no copy command in
+  `record_make_log`, and the function, run extracted against a stub `find`,
+  names the DKMS-tree path, searches `/var/lib/dkms/amzn-drivers/<ver>` and
+  returns 0 with or without a `make.log`; negative-controlled with eight
+  mutations, each failing only its own pin. `t012` 17 -> 23 asserts; suite
+  baseline 921 -> **927** across **26 tiers**; optional-tool figures
+  re-measured (926/1 without `ksvalidator`, 924/1 without `modinfo`).
+- Docs: SPEC D.35 (new record), D.34 (open question updated), the Phase-5
+  heartbeat and Phase-6 paragraphs; TESTING.md (third 2026-12-06 note: the
+  boot-E2E; the B-T build-visibility row; totals).
+
 ### Fixed (2026-12-06 — first OL9.9 real build: "Package kernel-uek-core is not installed"; SPEC D.34)
 - **OL8-OL10: the ENA hook no longer leaves the boot default moved.** The
   first OL9.9 build (on the OL10.3 EC2 host that had just built OL10.3) died

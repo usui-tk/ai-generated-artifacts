@@ -508,9 +508,12 @@ removed after the build) and read by the heartbeat; during a long, quiet in-gues
 ENA compile it holds the last orchestrator line (e.g. the customize step), so an
 elapsed-time-growing / disk-`+0MB` heartbeat reads as "alive but quiet", not a
 hang. (The in-guest `install-ena-driver.sh` output — its `[ena-driver][stage]`
-breadcrumbs — is *not* a live signal: virt-customize swallows guest provisioning
-output unless the script fails; those breadcrumbs surface on the failure path and
-in the make.log preserved at `/var/log/ol-aws-ami-builder-ena-make.log`.) The default is short because this
+breadcrumbs — is *not* a live signal: virt-customize writes guest provisioning
+output to the guest's `/tmp/builder.log` and prints it only if the script fails;
+upstream copies that file to the VM directory as `builder.log` either way, so
+the breadcrumbs surface on the failure path and in that `builder.log`
+afterwards. The DKMS `make.log` itself ships in the AMI inside the module's DKMS
+tree — see D.35.) The default is short because this
 script is usually run interactively; it does not affect completion detection.
 
 A third wrapper key, `NITRO_PRECHECK` (`enforce` | `warn` | `off`, default
@@ -551,8 +554,9 @@ On OL8-OL10 builds with the ENA self-build, Phase 6 also prints the ENA
 installer's **boot-default guard record** (`[OLAWS-ENA03]`; D.34): the lines the
 in-guest installer wrote to `/.build-info/ol-aws-ena-boot-default.txt`, which
 upstream's `build-image.sh` copied out into the VM directory next to the VMDK.
-It is the only view of the guard on a successful build (virt-customize swallows
-guest output); "no record" means the guard was inactive. Informational only.
+A successful build shows no guest output on the console, so this is the
+guard's view there (the same lines are in the VM directory's `builder.log` —
+D.35); "no record" means the guard was inactive. Informational only.
 
 After the four boot checks, Phase 6 also prints an **advisory Nitro instance
 assurance report**: it classifies each Nitro generation (**v2–v7**) as
@@ -5028,8 +5032,9 @@ when `dkms` ran is not established: the kickstart sets `kernel-uek-core`, no
 package in the transaction writes the file, and the OL10.3 build on the same
 host kept the UEK default. The guard below logs `DEFAULTKERNEL` before and
 after on every OL8-OL10 build, so the next real builds carry the evidence.
-Also unconfirmed: whether shipped OL9 AMIs carry `DEFAULTKERNEL=kernel-core`,
-which would keep a later in-instance UEK update from becoming the default.
+The shipped-AMI side is settled by the first boot-E2E (D.35): the OL9.9 and
+OL10.3 AMIs both carry `DEFAULTKERNEL=kernel-uek-core`, so a later
+in-instance UEK update still becomes the default.
 
 **Fix (user-approved plan 1).** `install-ena-driver.sh` leaves the boot
 default where it found it (OL8-OL10; inactive in the container compile-test
@@ -5040,8 +5045,8 @@ after target-kernel detection, before any package transaction;
 retargeted to a newer UEK and the captured default was the original target,
 the expected default follows the retarget. If the default cannot be restored,
 the installer dies: stopping there beats upstream deleting the selected
-kernel. Every line names the default and `DEFAULTKERNEL`. Because
-virt-customize swallows guest output on a successful build, the wrapper passes
+kernel. Every line names the default and `DEFAULTKERNEL`. Because a
+successful build shows no guest output on the console, the wrapper passes
 `ENA_BOOT_DEFAULT_RECORD=/.build-info/ol-aws-ena-boot-default.txt` on
 OL8-OL10; upstream's `build-image.sh` copies `/.build-info` out into the VM
 directory (and deletes it from the image), and Phase 6 prints the record
@@ -5065,3 +5070,60 @@ package transaction; one restore after the DKMS build and the initramfs
 regeneration and before verify; the wrapper passes the record path on
 OL8-OL10 only; Phase 6 prints it. Each behaviour was negative-controlled in a
 throwaway copy (seven mutations, each failing only its own pins).
+
+## D.35 The ENA `make.log` copy "shipped in the AMI" never shipped — virt-sysprep's `logfiles` deletes `/var/log/*.log*`
+
+**Symptom (2026-12-06, first boot-E2E of the OL9.9 and OL10.3 AMIs).** The
+user launched both AMIs from the D.34 builds (OL9.9 on `r8id.xlarge`, OL10.3
+on `r8i-flex.xlarge`) and collected sosreports. Everything checked held on
+both: the UEK `6.12.0-208.112.5.4` booted as the grubby and `saved_entry`
+default with `DEFAULTKERNEL=kernel-uek-core` and no RHCK kernel package;
+`ena 2.18.0g` from DKMS (`extra/`); NVMe root grown by cloud-init growpart +
+`xfs_growfs`; SELinux enforcing with zero AVC denials; no failed units; SSM
+Agent running; cloud-init done. One documented artefact was missing on both:
+`/var/log/ol-aws-ami-builder-ena-make.log`, which `record_make_log` copied on
+every successful DKMS build and which SPEC and TESTING said ships in the AMI.
+Every `/var/log/*.log` in the images began at first boot (`dnf.rpm.log`:
+"logging initialized" at first boot).
+
+**Root cause (upstream sources; probe over guestfs-tools `9eb400b`,
+libguestfs-common `52ee5ad`, dkms `v3.4.4`).**
+
+1. *Every default sysprep operation runs.* Upstream `build-image.sh` ends
+   with `virt-sysprep --delete /.build-info --truncate ... -a <qcow2>`
+   without `--operations`, and the AWS cloud adds no sysprep arguments.
+2. *`logfiles` deletes the copy.* That default-enabled operation removes
+   `/var/log/*.log*` among 52 `/var/log` globs; the copy's name matched.
+3. *The copy was redundant.* After a successful build dkms moves the log
+   into the module's tree (`do_build`: `mv -f "$build_log"
+   "$base_dir/log/make.log"`, `base_dir` =
+   `/var/lib/dkms/<module>/<ver>/<kver>/<arch>`), and none of the 39
+   default-enabled operations removes anything under `/var/lib/dkms`; the
+   two broad ones are `backup-files` (only `*.bak` / `*~`) and `tmp-files`
+   (`/tmp/*`, `/var/tmp/*`). So the original `make.log` ships in the AMI.
+
+**A related correction.** The docs said virt-customize "swallows" guest
+output on a successful build. It keeps it off the host console but does not
+discard it: each `--run-command` runs behind `exec >>/tmp/builder.log 2>&1`
+(`run_in_guest_command`), and upstream copies the file out
+(`virt-copy-out /tmp/builder.log ${WORKSPACE}/${VM_NAME}/`) before
+`tmp-files` removes it. The full in-guest output of a successful build — the
+installer's `[ena-driver]` and `[boot-default]` lines included — is in the VM
+directory's `builder.log`. The D.34 record stays: Phase 6 prints it without
+searching a long log.
+
+**Fix (user-approved plan A).** `record_make_log` makes no copy; it names the
+DKMS tree's `make.log` in a `[stage]` line (log only). The `swallows`
+wording is corrected in the installer, the wrapper comments, the Phase-5 and
+Phase-6 text and D.34.
+
+Plan B — also exporting the `make.log` to the host through `/.build-info` —
+was not adopted: the in-AMI original already exists, and the per-major hook
+wiring (OL5-OL7 invoke the installer differently) is not worth a convenience
+copy.
+
+**Prevention.** `t012` section D: no copy target and no copy command in
+`record_make_log`; the function, run extracted with a stub `find`, names the
+DKMS-tree path in one `[stage]` line, searches
+`/var/lib/dkms/amzn-drivers/<ver>`, and returns 0 with or without a
+`make.log`. Each pin was negative-controlled in a throwaway copy.
