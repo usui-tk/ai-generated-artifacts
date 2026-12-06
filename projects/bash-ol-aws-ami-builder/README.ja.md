@@ -443,10 +443,12 @@ Phase 0 では実行環境を自動検出し、問題があれば対応案内を
 ```bash
 aws ec2 describe-images \
   --owners self \
-  --filters "Name=tag:OS,Values=OracleLinux10U1" \
+  --filters "Name=tag:OS,Values=OracleLinux10U*" \
   --query 'Images[*].[ImageId,Name,CreationDate,BootMode]' \
   --output table
 ```
+
+スクリプトが登録する AMI には、`OracleLinux<メジャー>U<アップデート>` 形式の `OS` タグが付きます(例: `OracleLinux-R10-U<N>` の ISO からビルドした OL10 の AMI は `OracleLinux10U<N>`)。`*` はそのメジャーのすべてのアップデートリリースに一致するため、テンプレートが新しい ISO に移ってもこのコマンドはそのまま使えます。特定のアップデートに絞る場合は `*` をその番号に置き換えてください。
 
 ### 8.2 起動テスト
 

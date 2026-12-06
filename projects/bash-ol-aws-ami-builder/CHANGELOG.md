@@ -20,6 +20,63 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Changed (2026-12-06 — OL10 template moved to 10.3, OL9 template moved to 9.9; release-agnostic ISO-pin test)
+- **OL10 template moved to Oracle Linux 10.3**
+  (`OracleLinux-R10-U3-x86_64-dvd.iso`) and **OL9 template moved to
+  Oracle Linux 9.9** (`OracleLinux-R9-U9-x86_64-dvd.iso`): by design a
+  one-line `ISO_URL` diff in each template (the SINGLE-TOUCH MAINTENANCE
+  POINT). Pre-verified 2026-12-06 with a scripted probe: both ISOs HTTP
+  200 (Last-Modified 2026-11-20 / 2026-11-16), the next updates
+  (`OL10/u4`, `OL9/u10`) 404, and Oracle's ISO page lists 10.3 / 9.9 as
+  newest. The route-#3 checksum files
+  (`OracleLinux-R10-U3-Server-x86_64.checksum`,
+  `OracleLinux-R9-U9-Server-x86_64.checksum`) are live, keep the prior
+  clearsigned format, and the wrapper's own extraction pipeline yields the
+  dvd-ISO hashes (`0f2c871b…7ab3` / `d78cbb60…ade1`), so automatic
+  checksum resolution holds unchanged. The frozen-major pins (OL8 U10,
+  OL7 U9, OL6 U10, the OL5 U11 kernel.org mirror) were re-probed: all
+  HTTP 200, paths unchanged.
+- **Ripple checks (no code change needed):** OL10 developer-EPEL is live
+  for `/OL10/2/` and `/OL10/3/`, and u3 offers `dkms-3.4.4-1.el10_3`
+  (scripted repomd + primary-metadata probe), so a 10.3 guest resolves its
+  own self-minor through the existing discover -> verify -> select
+  mechanism; the 2026-07-16 "10.2 lag" is kept as a dated record with the
+  re-measurement added (`install-ena-driver.sh` comment, SPEC, t022
+  comments — the t022 lag scenario stays as the regression case for the
+  window reopening). `detect_os_variant` walks each family backwards from
+  the pinned update, so a host osinfo-db without 10.3 / 9.9 entries still
+  resolves.
+- **OS_VARIANT comment in the OL9/OL10 templates corrected** (comment
+  truthfulness): the documented priority chain omitted the current-osinfo-db
+  `ol<M>.<N>` short-id the script tries FIRST, the OL9 template named
+  `oraclelinux9.x` as its own previous-major fallback (copy slip; the code
+  uses `oraclelinux8.10..0`), and "picks `rhel10.1` (or `rhel10.0`)" fixed
+  a literal the backward walk does not use. The block now states the real
+  chain with `<N>` placeholders, and the verification `grep` also matches
+  `ol<M>` short-ids.
+- **README section 8.1 (both languages):** the AMI-listing filter
+  `Values=OracleLinux10U1` had gone stale; it is now
+  `Values=OracleLinux10U*` (EC2 filter wildcard — runnable as-is and
+  immune to future bumps), with a note on the `OracleLinux<major>U<update>`
+  tag format the script applies at registration.
+- **Wrapper example comments de-versioned** (user adjudication: express
+  living-major update numbers as a placeholder, not a literal): the
+  `parse_ol_version_from_iso` and `derive_oracle_checksum_url` examples now
+  read `OracleLinux-R10-U<N>` / `OracleLinux-R9-U<N>`; the frozen final
+  updates (OL8 U10, OL7 U9) and the historical `R8-U1-Server` older-naming
+  example stay literal (permanent facts). Remaining living-major literals
+  outside the two `ISO_URL` lines: only the dated `osinfo-db-20250606`
+  observation in `detect_os_variant` (a record tied to a named release).
+- Tests: B-T5 env parity gains a release-agnostic pinned-`ISO_URL`
+  self-consistency pin over the LIVE OL6-10 pins (parses to its own major
+  via `parse_ol_version_from_iso`; `/OL<maj>/u<N>/` directory agrees with
+  the filename's `R<maj>-U<N>`; `derive_oracle_checksum_url` yields the
+  route-#3 URL) — 3 x 5 = 15 asserts, negative-controlled (a dir/filename
+  mismatch and a wrong-major paste both FAIL). env-parity 55 -> 70; suite
+  baseline 822 -> **837**. Housekeeping: the TESTING.md B-T5 ledger row
+  still said "54 asserts" (measured 55 before this change) and "20
+  common-core keys" (the tier asserts 21) — both corrected.
+
 ### Changed (2026-08-21 — nested-virt capable-family expansion (June 2026 AWS list) + measured cost refresh)
 - **Case A family pattern in `guide_ec2_kvm_issue` expanded to the AWS
   User Guide list as of 2026-08** (16 families): the June 2026 AWS

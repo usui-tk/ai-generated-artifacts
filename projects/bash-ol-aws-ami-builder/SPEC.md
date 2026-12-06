@@ -2264,7 +2264,12 @@ follow-up work for the maintainer's environment):
   (latest) ship `[ol10_u1_developer_EPEL]` → `.../OL10/1/...`, and — with
   OL10.2 released — `.../OL10/2/developer/EPEL/` was still HTTP 404 (a 10.2
   system runs on the 10.1 EPEL; old-minor paths like `/OL10/0/` stay
-  published). Any fixed section name therefore breaks SILENTLY at the next
+  published). **Re-measured 2026-12-06** (OL10.3 ISO current, scripted
+  repomd + primary-metadata probe): `/OL10/2/` and `/OL10/3/` developer/EPEL
+  are both live and both offer `dkms` (u3: `dkms-3.4.4-1.el10_3`), so a 10.3
+  guest resolves its own self-minor u3; the 10.2 lag stays recorded here as
+  the dated instance of a publication window that can reopen at any update
+  release. Any fixed section name therefore breaks SILENTLY at the next
   rename — the exact failure mode of the original unversioned-name guess
   ("No match for argument: dkms"). The fixed-u1 wiring is replaced by the
   live discover → verify → finalize mechanism (`setup_epel_ol10`; see the

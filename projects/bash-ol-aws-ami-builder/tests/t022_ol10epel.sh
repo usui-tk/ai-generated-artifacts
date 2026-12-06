@@ -6,7 +6,8 @@
 # .../OL10/<N>/developer/EPEL/..., section [ol10_u<N>_developer_EPEL]) and the
 # shipped oracle-epel-ol10.repo can lag or lead the running minor (measured
 # 2026-07-16: oracle-epel-release-el10 1.0-2 shipped u0, 1.0-6 ships u1, and a
-# 10.2 system still carries u1 because /OL10/2/developer/EPEL/ was HTTP 404).
+# 10.2 system still carries u1 because /OL10/2/developer/EPEL/ was HTTP 404;
+# re-measured 2026-12-06: /OL10/2/ and /OL10/3/ are live and offer dkms).
 # install-ena-driver.sh therefore discovers candidates from BOTH the shipped
 # repo file and the running minor, verifies each against the LIVE yum server
 # (reachable AND offering dkms), and finalizes: enable a live shipped section,
@@ -190,8 +191,11 @@ ol10_u1_developer_EPEL	https://yum.oracle.com/repo/OracleLinux/OL10/1/developer/
     esac
   }
 
-  # (b4a) shipped u1 alive, constructed u2 dead (today's 10.2 lag): shipped
-  # section selected, dead u0 explicitly disabled, no disposable.
+  # (b4a) shipped u1 alive, constructed u2 dead (the 10.2 lag measured
+  # 2026-07-16; u2/u3 were live by the 2026-12-06 re-measurement, and the
+  # scenario stays as the regression case for the window reopening at any
+  # update release): shipped section selected, dead u0 explicitly disabled,
+  # no disposable.
   osminor=2
   PROBE_ALIVE_1="/OL10/1/"; PROBE_ALIVE_2=""
   OL10_EPEL_DISPOSABLE=""

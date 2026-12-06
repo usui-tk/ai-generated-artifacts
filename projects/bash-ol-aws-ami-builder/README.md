@@ -441,10 +441,12 @@ Tokyo region on-demand pricing (Linux / Shared tenancy), assuming roughly one ho
 ```bash
 aws ec2 describe-images \
   --owners self \
-  --filters "Name=tag:OS,Values=OracleLinux10U1" \
+  --filters "Name=tag:OS,Values=OracleLinux10U*" \
   --query 'Images[*].[ImageId,Name,CreationDate,BootMode]' \
   --output table
 ```
+
+Every AMI the script registers carries an `OS` tag of the form `OracleLinux<major>U<update>` (for example, an OL10 build from the `OracleLinux-R10-U<N>` ISO is tagged `OracleLinux10U<N>`). The `*` wildcard matches every update release of that major, so the command keeps working unchanged when the template moves to a newer ISO; replace `*` with a specific update number to narrow the list.
 
 ### 8.2 Smoke test by launching an instance
 

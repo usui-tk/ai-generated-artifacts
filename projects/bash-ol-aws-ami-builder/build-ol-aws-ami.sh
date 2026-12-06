@@ -305,9 +305,11 @@ parse_args() {
 #------------------------------------------------------------------------------
 # Parse the OL major and update version from an ISO URL or filename.
 #
-# Examples:
-#   OracleLinux-R10-U1-x86_64-dvd.iso         -> major=10, update=1
-#   OracleLinux-R9-U7-x86_64-dvd.iso          -> major=9,  update=7
+# Examples (<N> = the update release number; OL10/OL9 are living majors, so
+# their examples carry the placeholder instead of a literal that goes stale
+# at the next ISO; OL8 U10 / OL7 U9 are the frozen final updates):
+#   OracleLinux-R10-U<N>-x86_64-dvd.iso       -> major=10, update=<N>
+#   OracleLinux-R9-U<N>-x86_64-dvd.iso        -> major=9,  update=<N>
 #   OracleLinux-R8-U10-x86_64-dvd.iso         -> major=8,  update=10
 #   OracleLinux-R7-U9-Server-x86_64-dvd.iso   -> major=7,  update=9
 #
@@ -4552,9 +4554,9 @@ derive_oracle_checksum_url() {
   local iso_filename
   iso_filename=$(basename "${iso_url}")
 
-  # Match patterns like:
-  #   OracleLinux-R10-U1-x86_64-dvd.iso
-  #   OracleLinux-R9-U7-x86_64-dvd.iso
+  # Match patterns like (<N> = the update release number):
+  #   OracleLinux-R10-U<N>-x86_64-dvd.iso
+  #   OracleLinux-R9-U<N>-x86_64-dvd.iso
   #   OracleLinux-R8-U1-Server-x86_64-dvd.iso  (older naming)
   #   OracleLinux-R7-U9-Server-x86_64-dvd.iso  (OL7 always uses Server infix)
   if [[ "${iso_filename}" =~ ^OracleLinux-R([0-9]+)-U([0-9]+)-(Server-)?([^-]+)-(dvd|boot)(-uek)?\.iso$ ]]; then

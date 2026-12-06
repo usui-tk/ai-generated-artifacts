@@ -393,7 +393,12 @@ log "Target ENA driver version: ${ena_version}"
 # 2026-07-16: oracle-epel-release-el10 1.0-2 shipped [ol10_u0_...] -> /OL10/0/,
 # 1.0-5..1.0-6 (latest) ship [ol10_u1_...] -> /OL10/1/, and a 10.2 system still
 # carries the u1 section because /OL10/2/developer/EPEL/ was not yet published
-# (HTTP 404) -- or LEAD it once Oracle publishes u2 and ships the rename. A
+# (HTTP 404) -- or LEAD it once Oracle publishes u2 and ships the rename.
+# Re-measured 2026-12-06 (OL10.3 ISO current): /OL10/2/ and /OL10/3/
+# developer/EPEL are both live and both offer dkms (u3: dkms-3.4.4-1.el10_3),
+# so a 10.3 guest resolves its own self-minor u3; the 10.2 lag above is kept
+# as the dated record of the publication window that can open again at any
+# update release (which is exactly what this mechanism makes harmless). A
 # hard-coded section name therefore breaks SILENTLY on every OL10 update (the
 # exact failure mode that produced "No match for argument: dkms" at the
 # u0 -> u1 rename). OL10 ONLY: OL6-9 keep their proven fixed-name paths

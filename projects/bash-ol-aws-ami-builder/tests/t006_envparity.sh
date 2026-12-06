@@ -96,6 +96,38 @@ else
   t_fail "release-agnostic: load_env rejects an unset ISO_URL explicitly"
 fi
 
+# --- pinned ISO_URL self-consistency (release-agnostic; OL6-OL10) -------------
+# Every OracleLinux-R* template's pinned ISO must be self-consistent and
+# resolvable by the wrapper's OWN parsers, so a slip at an update-release bump
+# (the directory segment /OL<maj>/u<N>/ disagreeing with the filename's
+# R<maj>-U<N>, or a URL pasted into the wrong major's template) fails here,
+# hermetically, instead of as an HTTP 404 at ISO download time. The rows read
+# the LIVE pins, so this needs no per-release maintenance. OL5 is out of scope
+# here (pre-"OracleLinux" Enterprise-R5 naming on the kernel.org mirror, baked
+# SHA256, no Oracle checksum route; its ISO_URL is pinned in t025).
+MAIN="${PROJ}/build-ol-aws-ami.sh"
+for n in ol6 ol7 ol8 ol9 ol10; do
+  maj="${n#ol}"
+  iso="$(val_of "${PROJ}/env.properties.aws-${n}" ISO_URL)"
+  iso="${iso#\"}"; iso="${iso%\"}"
+  res="$(
+    # shellcheck source=/dev/null
+    . "${MAIN}" >/dev/null 2>&1
+    if parse_ol_version_from_iso "${iso}"; then prc=0; else prc=$?; fi
+    sum_url="$(derive_oracle_checksum_url "${iso}")" || sum_url=""
+    printf '%s|%s|%s|%s' "${prc}" "${OL_MAJOR_VERSION:-}" "${OL_UPDATE_VERSION:-}" "${sum_url}"
+  )"
+  IFS='|' read -r prc pmaj pupd psum <<<"${res}"
+  assert_eq "0|${maj}" "${prc}|${pmaj}" "iso-pin: ${n} ISO_URL parses to its own major (OL${maj})"
+  if [[ -n "${pupd}" && "${iso}" == */OL"${maj}"/u"${pupd}"/x86_64/OracleLinux-R"${maj}"-U"${pupd}"-* ]]; then
+    t_pass "iso-pin: ${n} URL directory /OL${maj}/u${pupd}/ agrees with the filename R${maj}-U${pupd}"
+  else
+    t_fail "iso-pin: ${n} URL directory agrees with the filename (got ${iso})"
+  fi
+  assert_eq "https://linux.oracle.com/security/gpg/checksum/OracleLinux-R${maj}-U${pupd}-Server-x86_64.checksum" \
+    "${psum}" "iso-pin: ${n} checksum URL derives to the Oracle-signed route-#3 form"
+done
+
 # --- sos-in-every-kickstart invariants ----------------------------------------
 # OL6: the wrapper-synthesized kickstart heredoc must list sos directly.
 # OL7-10: covered at build time by _ks_add_sos_package (unit-tested in t003);
