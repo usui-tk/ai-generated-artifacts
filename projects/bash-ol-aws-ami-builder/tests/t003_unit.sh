@@ -451,4 +451,43 @@ linux2024|10|generic
 win2k22|10|unusual
 VARIANTS
 
+# --- nitro_assurance_tiers / nitro_family_examples (2026-12-06 AWS re-measure) --
+# Thresholds per the AWS "Instances built on the AWS Nitro System" requirements:
+# ENA 2.2.9g recommended for v4, REQUIRED for v5 or later (<2.2.9 -> ENI attach
+# fails on v5+), <1.2.0 -> ENAv3 attach fails on v4+. v7 follows the v5+ rule.
+# row: ena_version | kver | v2 v3 v4 v5 v6 v7 (tier prefix up to the first space)
+while IFS='|' read -r ver kv want; do
+  [ -z "${want}" ] && continue
+  got="$(
+    # shellcheck source=/dev/null
+    . "${MAIN}" >/dev/null 2>&1
+    nitro_assurance_tiers "${ver}" "${kv}" | awk -F'|' '{split($2,a," "); printf "%s ", a[1]}'
+  )"
+  assert_eq "${want}" "${got% }" "nitro tiers: ena='${ver:-<in-tree>}' kver=${kv}"
+done <<'TIERS'
+2.18.0g|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
+2.2.9|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
+2.2.8|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED DEGRADED NOT-ASSURED NOT-ASSURED NOT-ASSURED
+1.2.0|4.1.12-124.48.6.el6uek.x86_64|ASSURED ASSURED DEGRADED NOT-ASSURED NOT-ASSURED NOT-ASSURED
+1.1.2|4.1.12-124.48.6.el6uek.x86_64|ASSURED ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED
+garbage|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
+|3.10.0-1160.el7.x86_64|ASSURED ASSURED SUPPORTED SUPPORTED SUPPORTED SUPPORTED
+|5.15.0-322.203.3.3.el8uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
+TIERS
+fam="$(
+  # shellcheck source=/dev/null
+  . "${MAIN}" >/dev/null 2>&1
+  for g in v2 v3 v4 v5 v6 v7; do printf '%s=%s\n' "${g}" "$(nitro_family_examples "${g}")"; done
+)"
+assert_match "${fam}" 'v7=e.g. \(no x86-64 type yet; P7-VeraRubin and C9gn are arm64\)' "nitro families: v7 carries the no-x86-64-yet note (its only types are arm64)"
+assert_match "${fam}" 'v5=e.g. I7ie P5en Trn2' "nitro families: v5 lists Trn2 (Trainium hosts are Intel x86-64)"
+assert_match "${fam}" 'v6=e.g. M8i C8i R8i M8a C8a R8a X8i T8i' "nitro families: v6 includes X8i and T8i"
+assert_match "${fam}" 'v4=e.g. M6i M7i C6i C7i R6i R7i I4i I7i' "nitro families: v4 includes I7i"
+# No arm64 family may be offered as an example for an x86-64 AMI: Graviton
+# names carry a 'g' right after the generation digit (M8g, C7gn, I8ge, Hpc7g,
+# C9gn ...), and NVIDIA Grace/Vera hosts are P6e-GB200 / P*-VeraRubin. The v7
+# line names two arm64 types only inside its "no x86-64 type yet" note.
+arm="$(printf '%s\n' "${fam}" | sed 's/(no x86-64 type yet;[^)]*)//' | grep -oE '\b[A-Z][a-z]*[0-9]+g[a-z]*\b|GB200|VeraRubin' || true)"
+assert_eq "" "${arm}" "nitro families: no arm64 (Graviton / Grace / Vera) family in any example list"
+
 t_done

@@ -548,32 +548,55 @@ only; the wrapper performs no remediation. The inspection tools
 `virt-sparsify` step.
 
 After the four boot checks, Phase 6 also prints an **advisory Nitro instance
-assurance report**: it classifies each Nitro generation (v2–v6) as `ASSURED`,
-`SUPPORTED` (works, ENAv2 mode), `DEGRADED`, or `NOT-ASSURED` and lists
-representative **x86-64** instance families per generation (this builder produces
-x86-64 AMIs, so ARM/Graviton and Trainium/Inferentia types are intentionally
-excluded — an x86-64 AMI cannot launch on them). The signal is ENA **ENAv3**
-support — ENAv3 is the device generation on the majority of Nitro v4+ instance
-types, while Nitro v2/v3 use ENAv1/ENAv2 and are unaffected by the ENAv3
-thresholds. Per the amzn ENA driver docs, when the standalone driver's
-`MODULE_VERSION` is present (`modinfo`): a driver `< 1.2.0` **fails to attach an
-ENAv3 ENI** (Nitro v4+ → `NOT-ASSURED`, the one fatal-under-`enforce` case);
-`1.2.0 ≤ driver < 2.2.9` works but with ENAv3 **performance degradation**
-(Nitro v4+ → `DEGRADED`, a warning, *not* a failure); `≥ 2.2.9` is full ENAv3
-support. The driver supports kernels `>= 3.10`, so ENAv1/v2 (Nitro v2/v3) work
-regardless. UEK ships ENA **in-tree with no `MODULE_VERSION`**, so the report
-falls back to the **kernel version** against the kernel where ENAv3 support was
-introduced for OL/RHEL (RHEL 8.3, `4.18.0-240`). That kernel check is a
-deliberately conservative proxy — UEK may backport ENAv3 below it, and the
-in-tree driver still attaches in ENAv2 mode — so a sub-proxy kernel is reported
-`SUPPORTED` (with an `ethtool -i` verification hint), never as a failure. The
-assurance report is **purely advisory and never aborts the build** — only the
-four boot-readiness checks (CHECK 1–4) feed the gate verdict. A driver `< 1.2.0`
-(e.g. OL6's default ENA `1.1.2`) is reported as a Nitro v4+ ENAv3 attach risk
-but does **not** fail the build, so the AMI can still be registered; refresh the
-ENA driver in the guest for Nitro v4+ targets. Source: amzn/amzn-drivers ENA
-Linux driver (`ENA_Linux_Best_Practices.rst`, `RELEASENOTES.md`). The
-per-generation family lists are representative, not exhaustive.
+assurance report**: it classifies each Nitro generation (**v2–v7**) as
+`ASSURED`, `SUPPORTED` (works, ENAv2 mode), `DEGRADED`, or `NOT-ASSURED` and
+lists representative **x86-64** instance families per generation (the pure
+helpers `nitro_assurance_tiers` and `nitro_family_examples`, pinned in `t003`).
+This builder produces x86-64 AMIs, so **arm64** types are excluded: Graviton
+(`M8g`, `C7gn`, `I8ge`, `C9gn`, …) and the NVIDIA Grace/Vera hosts
+(`P6e-GB200`, `P7-VeraRubin`, `P7n-VeraRubin`). Trainium/Inferentia instances
+are **x86-64 hosts** (`Trn1`/`Trn2`/`Trn3` Intel, `Inf2` AMD — AWS platform
+summary) and may appear (v5 lists `Trn2`). **Nitro v7** currently has no x86-64
+type — the AWS Nitro list names only the arm64 `P7-VeraRubin` family, and the
+`C9gn` preview (the first instance with Nitro v7 Cards) is Graviton5 — so its
+line carries a "no x86-64 type yet" note. Previews (e.g. `M9i`) are added only
+once generally available and present in the AWS Nitro list. The family lists
+are representative, not exhaustive.
+
+The signal is the **ENA driver floor**. Per the AWS EC2 Instance Types guide
+("Instances built on the AWS Nitro System" → Nitro instance requirements;
+re-measured 2026-12-06), ENA `2.2.9g` is **recommended for Nitro v4 and
+required for v5 or later**, and drivers earlier than `2.2.9` on v5 (earlier
+than `1.2.0` on the versions before v5) fail ENI attachment. When the standalone
+driver's `MODULE_VERSION` is present (`modinfo`):
+
+| ENA driver | v2 / v3 | v4 | v5 / v6 / v7 |
+|---|---|---|---|
+| `< 1.2.0` | `ASSURED` | `NOT-ASSURED` (ENAv3 ENI attach fails) | `NOT-ASSURED` |
+| `1.2.0 ≤ x < 2.2.9` | `ASSURED` | `DEGRADED` (ENAv3 perf degradation) | `NOT-ASSURED` (2.2.9g required; attach fails) |
+| `≥ 2.2.9` | `ASSURED` | `ASSURED` | `ASSURED` |
+
+Nitro v2/v3 (ENAv1/ENAv2 devices) stay `ASSURED`: the ENAv3 thresholds are
+the ones the amzn-drivers best-practices material scopes to v4+. (The AWS page
+words the `< 1.2.0` failure as applying to "all Nitro versions prior to v5";
+whether that literally includes v2/v3 is an open question recorded in the
+2026-12-06 CHANGELOG entry — the tiers keep the ENAv3 reading until resolved.)
+UEK ships ENA **in-tree with no `MODULE_VERSION`**, so the report falls back to
+a **coarse kernel proxy**: a kernel below major.minor `4.18` is reported
+`SUPPORTED` on v4–v7 (ENAv2 mode; UEK may backport — verify with `ethtool -i`),
+never as a failure. The AWS minimum-kernel table for optimal Nitro v4+
+performance lists RHEL 8.4 kernel `4.18.0-305` and upstream `5.9`; the proxy
+only separates the pre-4.18 kernels (OL5–OL7 RHCK), and the signal line cites
+that table.
+
+The assurance report is **purely advisory and never aborts the build, under
+any `NITRO_PRECHECK` mode** — only the four boot-readiness checks (CHECK 1–4)
+feed the gate verdict. A driver below a floor (e.g. OL6's default ENA `1.1.2`)
+is reported as an attach risk but does **not** fail the build, so the AMI can
+still be registered; refresh the ENA driver in the guest for those targets.
+Sources: AWS EC2 Instance Types guide (Nitro instance list, per-category
+platform summaries, Nitro instance requirements); amzn/amzn-drivers ENA Linux
+driver (`ENA_Linux_Best_Practices.rst`, `RELEASENOTES.md`).
 
 Ahead of the advisory tiers the report prints two aligned, fixed-width lines —
 **`ENA Driver (Kernel in-box)`** (stock in-tree `/kernel`, or `built into the
@@ -623,14 +646,15 @@ v4+). The Phase 6 assurance report measured the following on freshly built
 images, which is the concrete justification for self-building a newer ENA driver
 when producing an AWS-optimized AMI:
 
-| OL | Kernel package (UEK) | In-distro ENA (`modinfo`) | ENAv3 status (amzn-drivers) | Self-build pin |
+| OL | Kernel package (UEK) | In-distro ENA (`modinfo`) | ENAv3 status (amzn-drivers; AWS Nitro requirements) | Self-build pin |
 |----|----------------------|---------------------------|-----------------------------|----------------|
 | OL6 U10 | `kernel-uek-4.1.12-124.48.6.el6uek.x86_64` | `1.1.2` | `< 1.2.0` → ENAv3 ENI attach **fails** on Nitro v4+ | `ena_linux_2.9.1` |
-| OL7 U9  | `kernel-uek-5.4.17-2136.338.4.2.el7uek.x86_64` | `2.1.0K` | `1.2.0`–`< 2.2.9` → ENAv3 **performance degradation** | `ena_linux_2.17.2` |
+| OL7 U9  | `kernel-uek-5.4.17-2136.338.4.2.el7uek.x86_64` | `2.1.0K` | `1.2.0`–`< 2.2.9` → ENAv3 **performance degradation** on Nitro v4; ENI attach **fails** on v5+ (`2.2.9g` required) | `ena_linux_2.17.2` |
 
-Both bundled drivers are below the `2.2.9` full-ENAv3 threshold, so on Nitro v4+
+Both bundled drivers are below the `2.2.9` full-ENAv3 threshold, so on Nitro v4
 instances the stock images either fail to attach an ENAv3 ENI (OL6) or run
-degraded (OL7). The pinned self-build versions (`2.9.1` / `2.17.2`) are both
+degraded (OL7), and on Nitro v5 or later neither attaches (AWS requires `2.2.9g`
+there; re-measured 2026-12-06, see the assurance tiers above). The pinned self-build versions (`2.9.1` / `2.17.2`) are both
 `>= 2.2.9`, restoring full ENAv3 support. (Versions/kernels above are the
 measured baseline as of 2026-06 and will shift as the OL ISOs receive errata;
 the installer always reports the before/after `modinfo` version.)

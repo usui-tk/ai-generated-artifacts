@@ -20,6 +20,67 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Changed (2026-12-06 — Phase-6 Nitro assurance tiers refreshed after re:Invent 2026: Nitro v7, AWS 2.2.9g floor; user-approved)
+- **Context.** The first OL10.3 build's Phase-6 report listed Nitro v2-v6 with
+  2025-era example families and applied the amzn-drivers ENAv3 thresholds
+  uniformly to v4+ (`< 2.2.9` = "degraded"). Re-measured 2026-12-06 against
+  the AWS EC2 Instance Types guide ("Instances built on the AWS Nitro System":
+  the Nitro list by generation and the Nitro instance requirements) and the
+  per-family platform summaries. The report stays **advisory only**: CHECK 1-4
+  remain the boot gate and no `NITRO_PRECHECK` mode makes a tier fatal.
+- **Nitro v7 row added.** AWS now lists a Nitro v7 generation, but its only
+  types today are NVIDIA Vera hosts (`P7-VeraRubin`, `P7n-VeraRubin`), and the
+  first Nitro v7 Card instance (`C9gn`, preview) is Graviton5 — all arm64. The
+  row therefore carries the v5+ tier and states that no x86-64 v7 type exists
+  yet.
+- **v5 or later: a driver below `2.2.9` is now NOT-ASSURED.** AWS states the
+  ENA Linux driver `2.2.9g` is recommended for Nitro v4 and **required** for
+  v5 or later, and that earlier drivers fail ENI attachment there. Tiers:
+  `< 1.2.0` -> v4-v7 NOT-ASSURED; `1.2.0 <= x < 2.2.9` -> v4 DEGRADED, v5-v7
+  NOT-ASSURED; `>= 2.2.9` -> all ASSURED. A new advisory `[WARN]` names the
+  v5+ case; the existing `< 1.2.0` warning is unchanged. The self-built pins
+  (`2.9.1` OL6, `2.17.2` OL7, current releases on OL8-OL10) are all
+  `>= 2.2.9`, so a default build reports ASSURED everywhere; the change only
+  surfaces on `--skip-ena-driver` / in-distro drivers.
+- **Example families refreshed (x86-64 only).** v4 gains `I7i`; v5 now reads
+  `I7ie P5en Trn2`; v6 adds `X8i` and `T8i`. Graviton (`*g*`) and NVIDIA
+  Grace/Vera hosts stay excluded (this builder makes x86-64 AMIs). Previews
+  (e.g. `M9i`) are listed only once generally available and present in the
+  AWS Nitro list (user adjudication).
+- **Factual error corrected.** The old block excluded "Trn*/Inf*" as
+  "Graviton-hosted"; AWS's platform summary lists Trn1/Trn2/Trn3 on Intel and
+  Inf2 on AMD — they are x86-64 hosts and may appear (v5 lists `Trn2`).
+- **Kernel proxy citation corrected.** For in-tree ENA without a module
+  version, the coarse `kernel >= 4.18` proxy now cites the AWS minimum-kernel
+  table for Nitro v4+ (RHEL 8.4 `4.18.0-305`, upstream `5.9`) instead of the
+  previous uncited "ENAv3 introduced ~RHEL 8.3 / `4.18.0-240`"; the proxy's
+  behaviour is unchanged.
+- **SPEC contradiction removed.** The Phase-6 paragraph described the tiers as
+  advisory and also as having "one fatal-under-enforce case"; the code never
+  aborted on a tier. SPEC now states the report is purely advisory, documents
+  v2-v7, the arm64 exclusions, the preview policy, and a driver x generation
+  table. The SPEC ENA-self-build rationale (measured OL6/OL7 in-distro
+  drivers) now also states that on v5+ the stock OL7 `2.1.0K` fails to attach,
+  not merely degrades.
+- **Refactor for testability.** The tier logic and the example lists moved out
+  of the Phase-6 block into pure helpers `nitro_assurance_tiers` and
+  `nitro_family_examples`; the report prints one line per generation from
+  them.
+- **Open question (recorded, not acted on).** The AWS requirements also say
+  drivers earlier than `1.2.0` fail ENI attachment on "all Nitro versions
+  prior to v5", which read literally includes v2/v3. The code keeps v2/v3
+  ASSURED (ENAv1/ENAv2 devices; the amzn-drivers ENAv3 scoping) pending user
+  adjudication. No shipped build is affected (every self-built pin is
+  `>= 2.2.9`).
+- Tests: B-T3 98 -> 111 (8 table-driven `nitro_assurance_tiers` rows, 4
+  `nitro_family_examples` pins, 1 x86-64-only pin; negative control: an
+  injected `M8g` FAILS exactly that pin). Suite baseline 862 -> **875**.
+  Housekeeping: the TESTING.md optional-tool degradation figures had been
+  stale since 2026-07-27 (`806/1`, `804/1`); re-measured by shadowing each tool
+  off `PATH`: without `ksvalidator` 874/1, without `modinfo` 872/1.
+- README unchanged (it carries no tier table; its "Nitro v4+/ENAv3" wording
+  for the self-built driver remains accurate).
+
 ### Fixed (2026-12-06 — first OL10.3 real build: "protected packages: kernel-core"; SPEC D.33)
 - **OL8-OL10: upstream's RHCK removal no longer dies on an up-to-date
   same-major build host.** The first OL10.3 build (OL10.3 EC2

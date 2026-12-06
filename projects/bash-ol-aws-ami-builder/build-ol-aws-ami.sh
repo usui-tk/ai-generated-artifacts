@@ -4666,6 +4666,72 @@ derive_oracle_checksum_url() {
 #      For OL7 also include classic 'centos7' (pre-Stream).
 #   4. older oraclelinux majors / generic linuxYYYY (last resort)
 #------------------------------------------------------------------------------
+# nitro_assurance_tiers <ena_module_version> <kver>
+# Pure (no I/O): echo one "<gen>|<tier>" line per Nitro generation, v2..v7,
+# for the advisory Phase-6 report. Thresholds per the AWS EC2 Instance Types
+# guide, "Instances built on the AWS Nitro System" -> Nitro instance
+# requirements (re-measured 2026-12-06): the ENA Linux driver 2.2.9g is
+# RECOMMENDED for Nitro v4 and REQUIRED for Nitro v5 or later, and drivers
+# earlier than 2.2.9 on v5 (earlier than 1.2.0 on the versions before v5)
+# fail ENI attachment. Hence, for a driver that exposes MODULE_VERSION:
+#   < 1.2.0          v4..v7 NOT-ASSURED (ENAv3 ENI attach fails)
+#   1.2.0 .. <2.2.9  v4 DEGRADED (ENAv3 perf degradation);
+#                    v5..v7 NOT-ASSURED (2.2.9g required; ENI attach fails)
+#   >= 2.2.9         all ASSURED
+# Nitro v2/v3 (ENAv1/ENAv2 devices) stay ASSURED: the ENAv3 thresholds above
+# are what the amzn-drivers best-practices material scopes to v4+.
+# An unparseable version leaves every tier ASSURED (the caller's signal line
+# tells the operator to verify with ethtool -i).
+# In-tree ENA without MODULE_VERSION (empty arg): coarse kernel proxy -- a
+# kernel below major.minor 4.18 is reported SUPPORTED on v4..v7 (ENAv2 mode;
+# UEK may backport -- verify with ethtool -i), never as a failure. The AWS
+# minimum-kernel table for Nitro v4+ lists RHEL 8.4 kernel 4.18.0-305 and
+# upstream 5.9; the proxy only separates the pre-4.18 kernels (OL5-OL7 RHCK).
+nitro_assurance_tiers() {
+  local ver="$1" kver="$2" vnum mm
+  local t2="ASSURED" t3="ASSURED" t4="ASSURED" t5p="ASSURED"
+  if [[ -n "${ver}" ]]; then
+    vnum="$(printf '%s' "${ver}" | grep -oE '^[0-9]+(\.[0-9]+){1,2}' || true)"
+    if [[ -n "${vnum}" ]]; then
+      if [[ "$(printf '1.2.0\n%s\n' "${vnum}" | sort -V | head -1)" != "1.2.0" ]]; then
+        t4="NOT-ASSURED (driver <1.2.0: ENAv3 ENI attach fails; refresh driver)"
+        t5p="${t4}"
+      elif [[ "$(printf '2.2.9\n%s\n' "${vnum}" | sort -V | head -1)" != "2.2.9" ]]; then
+        t4="DEGRADED (driver <2.2.9: ENAv3 perf degradation)"
+        t5p="NOT-ASSURED (driver <2.2.9: Nitro v5+ requires 2.2.9g; ENI attach fails; refresh driver)"
+      fi
+    fi
+  else
+    mm="${kver%%-*}"
+    if [[ -z "${mm}" || "$(printf '4.18\n%s\n' "${mm}" | sort -V | head -1)" != "4.18" ]]; then
+      t4="SUPPORTED (kernel < 4.18 proxy; ENAv2 mode, UEK may backport -- verify ethtool -i)"
+      t5p="${t4}"
+    fi
+  fi
+  printf 'v2|%s\nv3|%s\nv4|%s\nv5|%s\nv6|%s\nv7|%s\n' "${t2}" "${t3}" "${t4}" "${t5p}" "${t5p}" "${t5p}"
+}
+
+# nitro_family_examples <gen>
+# Echo the representative x86-64 instance families for a Nitro generation
+# (AWS "Instances built on the AWS Nitro System" list x platform-summary
+# architecture, 2026-12-06). This builder produces x86-64 AMIs, so arm64
+# families are excluded: Graviton (*g, *gd, *gn, *gb ...; e.g. M8g, C7gn, I8ge,
+# C9gn) and NVIDIA Grace/Vera hosts (P6e-GB200, P7-VeraRubin, P7n-VeraRubin).
+# Trainium/Inferentia ARE x86-64 hosts (Trn1/Trn2/Trn3 Intel, Inf2 AMD) and
+# may appear. Previews (e.g. M9i) are listed only once generally available
+# and present in the AWS Nitro list. Representative, not exhaustive.
+nitro_family_examples() {
+  case "$1" in
+    v2) echo "e.g. M5 C5 R5 T3" ;;
+    v3) echo "e.g. M5n C5n R5n I3en P4d G4dn" ;;
+    v4) echo "e.g. M6i M7i C6i C7i R6i R7i I4i I7i" ;;
+    v5) echo "e.g. I7ie P5en Trn2" ;;
+    v6) echo "e.g. M8i C8i R8i M8a C8a R8a X8i T8i" ;;
+    v7) echo "e.g. (no x86-64 type yet; P7-VeraRubin and C9gn are arm64)" ;;
+    *)  echo "e.g. (unknown generation)" ;;
+  esac
+}
+
 # classify_os_variant <os_variant> <target_major>
 # Echo the class of an osinfo short-id relative to the target OL major:
 #   native       ol<M>[.<N>] (current osinfo-db short-id; detect_os_variant
@@ -5635,38 +5701,26 @@ phase6_nitro_readiness_check() {
 
   # --- Nitro instance assurance report (advisory) ----------------------------
   # ENA is required for every Nitro generation (gated by CHECK 2). What varies by
-  # generation is ENAv3 support: ENAv3 is the device generation on the majority
-  # of Nitro v4+ instance types (Nitro v2/v3 use ENAv1/ENAv2). Per the amzn ENA
-  # driver docs (kernel/linux/ena/ENA_Linux_Best_Practices.rst):
-  #   - ENA driver < 1.2.0     -> ENAv3 ENI attachment FAILS (a real failure).
-  #   - 1.2.0 <= driver < 2.2.9 -> ENAv3 works but with performance DEGRADATION.
-  #   - driver >= 2.2.9        -> full ENAv3 support.
-  # The driver itself supports kernels >= 3.10, so ENAv1/v2 (Nitro v2/v3) work on
-  # much older kernels regardless. UEK ships ENA in-tree with NO MODULE_VERSION,
-  # so when the version is not exposed we fall back to the kernel version vs the
-  # kernel where ENAv3 support was introduced for OL/RHEL (RHEL 8.3,
-  # 4.18.0-240). That kernel check is a conservative proxy -- UEK may backport
-  # ENAv3 below it, and the in-tree driver still attaches in ENAv2 mode -- so a
-  # sub-proxy kernel is reported SUPPORTED (verify with 'ethtool -i'), never as a
-  # failure. These generation tiers are PURELY ADVISORY and never abort the
-  # build -- only the four boot-readiness checks (CHECK 1-4) feed the gate
-  # verdict. In particular a driver < 1.2.0 (e.g. OL6's default ENA 1.1.2) is
-  # reported as a Nitro v4+ ENAv3 attach risk but does NOT fail the build, so the
-  # AMI can still be registered; refresh the ENA driver in the guest for Nitro
-  # v4+ targets. Source: amzn/amzn-drivers ENA Linux driver
+  # generation is the driver floor: ENAv3 is the device generation on the
+  # majority of Nitro v4+ instance types (Nitro v2/v3 use ENAv1/ENAv2), and the
+  # AWS Nitro instance requirements make ENA 2.2.9g RECOMMENDED for v4 and
+  # REQUIRED for v5 or later. The per-generation tiers (v2..v7) and the
+  # representative x86-64 families come from the pure helpers
+  # nitro_assurance_tiers / nitro_family_examples (thresholds, the in-tree
+  # kernel proxy and the family rules are documented there and pinned in t003).
+  # These generation tiers are PURELY ADVISORY and never abort the build --
+  # only the four boot-readiness checks (CHECK 1-4) feed the gate verdict. A
+  # driver < 1.2.0 (e.g. OL6's default ENA 1.1.2) or < 2.2.9 on v5+ is reported
+  # as an attach risk but does NOT fail the build, so the AMI can still be
+  # registered; refresh the ENA driver in the guest for those targets.
+  # Sources: AWS EC2 Instance Types guide, "Instances built on the AWS Nitro
+  # System" (re-measured 2026-12-06); amzn/amzn-drivers ENA Linux driver
   # (ENA_Linux_Best_Practices.rst, RELEASENOTES.md).
   if [[ "${ena_cfg}" == "y" || -n "${ena_mod}" ]]; then
-    # Example instance families per Nitro generation. This builder produces
-    # x86-64 AMIs, so ARM/Graviton (e.g. *6g/*7g/*8g, C7gn) and Trainium/
-    # Inferentia (Trn*/Inf*, Graviton-hosted) types are intentionally excluded --
-    # an x86-64 AMI cannot launch on them.
-    local fam_v2="M5 C5 R5 T3"
-    local fam_v3="M5n C5n R5n I3en P4d G4dn"
-    local fam_v4="M6i M7i C6i C7i R6i R7i I4i"
-    local fam_v5="I7ie P5en"
-    local fam_v6="M8i C8i R8i M8a C8a R8a"
-    local v2_tier="ASSURED" v3_tier="ASSURED" v4_tier="ASSURED" v5_tier="ASSURED" v6_tier="ASSURED"
-    local ena_ver="" signal=""
+    # Representative x86-64 families per generation: nitro_family_examples
+    # (arm64 Graviton / Grace / Vera types excluded; Trainium/Inferentia are
+    # x86-64 hosts and may appear).
+    local ena_ver="" signal="" tiers t_v4="" t_v5=""
 
     if [[ -n "${ena_mod}" ]]; then
       # ena_mod is relative to /lib/modules/<kver> (it may live under /kernel,
@@ -5688,31 +5742,30 @@ phase6_nitro_readiness_check() {
 
     if [[ -n "${ena_ver}" ]]; then
       local vnum; vnum="$(printf '%s' "${ena_ver}" | grep -oE '^[0-9]+(\.[0-9]+){1,2}' || true)"
-      signal="ENA driver ${ena_ver} (modinfo, ${ena_loc}); ENAv3 thresholds per amzn-drivers"
+      signal="ENA driver ${ena_ver} (modinfo, ${ena_loc}); floors per AWS Nitro requirements (2.2.9g: v4 recommended, v5+ required)"
       if [[ -z "${vnum}" ]]; then
         signal="ENA driver '${ena_ver}' (unparseable; verify with ethtool -i)"
-      elif [[ "$(printf '1.2.0\n%s\n' "${vnum}" | sort -V | head -1)" != "1.2.0" ]]; then
-        # driver < 1.2.0: ENAv3 ENI attach fails on Nitro v4+ (ENAv1/v2 on Nitro
-        # v2/v3 still attach). ADVISORY ONLY -- this does NOT abort the build, so
-        # images with an old default driver (e.g. OL6's ENA 1.1.2) still reach
-        # AMI registration. Refresh the ENA driver in the guest for v4+ targets.
-        v4_tier="NOT-ASSURED (driver <1.2.0: ENAv3 ENI attach fails; refresh driver)"; v5_tier="${v4_tier}"; v6_tier="${v4_tier}"
-        log_warn "  ENA driver ${ena_ver} < 1.2.0: ENAv3 ENI attach fails on Nitro v4+ (advisory, not aborting). Nitro v2/v3 unaffected; refresh the ENA driver for v4+ targets."
-      elif [[ "$(printf '2.2.9\n%s\n' "${vnum}" | sort -V | head -1)" != "2.2.9" ]]; then
-        # 1.2.0 <= driver < 2.2.9: ENAv3 performance DEGRADATION (not a failure).
-        v4_tier="DEGRADED (driver <2.2.9: ENAv3 perf degradation)"; v5_tier="${v4_tier}"; v6_tier="${v4_tier}"
-        log_warn "  ENA driver ${ena_ver} < 2.2.9: ENAv3 devices (Nitro v4+) run with reduced performance (not a failure)."
       fi
     else
-      # In-tree ENA (no MODULE_VERSION): proxy on the kernel where ENAv3 support
-      # was introduced for OL/RHEL (RHEL 8.3, 4.18.0-240); driver supports >=3.10.
-      signal="kernel ${kver}; ENAv3 introduced ~RHEL8.3/4.18.0-240 (ENA in-tree, no module version; driver supports kernels >=3.10)"
-      local mm="${kver%%-*}"
-      if [[ -z "${mm}" || "$(printf '4.18\n%s\n' "${mm}" | sort -V | head -1)" != "4.18" ]]; then
-        v4_tier="SUPPORTED (kernel < ENAv3 proxy 4.18; ENAv2 mode, UEK may backport -- verify ethtool -i)"
-        v5_tier="${v4_tier}"; v6_tier="${v4_tier}"
-      fi
+      # In-tree ENA (no MODULE_VERSION): coarse kernel proxy (see
+      # nitro_assurance_tiers). AWS minimum kernels for Nitro v4+: RHEL 8.4
+      # 4.18.0-305, upstream 5.9; the driver itself supports kernels >= 3.10.
+      signal="kernel ${kver}; in-tree ENA (no module version) -- coarse proxy: kernel >= 4.18 (AWS Nitro v4+ minimum: RHEL 8.4 4.18.0-305 / upstream 5.9)"
     fi
+    tiers="$(nitro_assurance_tiers "${ena_ver}" "${kver}")"
+    t_v4="$(printf '%s\n' "${tiers}" | awk -F'|' '$1=="v4"{print $2}')"
+    t_v5="$(printf '%s\n' "${tiers}" | awk -F'|' '$1=="v5"{print $2}')"
+    # ADVISORY ONLY -- neither warning aborts the build, so images with an old
+    # default driver (e.g. OL6's ENA 1.1.2) still reach AMI registration.
+    case "${t_v4}" in
+      NOT-ASSURED*)
+        log_warn "  ENA driver ${ena_ver} < 1.2.0: ENAv3 ENI attach fails on Nitro v4+ (advisory, not aborting). Nitro v2/v3 unaffected; refresh the ENA driver for v4+ targets." ;;
+      DEGRADED*)
+        case "${t_v5}" in
+          NOT-ASSURED*)
+            log_warn "  ENA driver ${ena_ver} < 2.2.9: Nitro v5+ requires 2.2.9g (ENI attach fails there); ENAv3 devices on Nitro v4 run with reduced performance (advisory, not aborting)." ;;
+        esac ;;
+    esac
 
     case "${ena_loc}" in
       self-built*) log_info "  ENA driver provenance: ${ena_loc} -- the in-guest self-build replaced the stock in-tree driver; CHECK 1-4 above confirm boot-readiness is preserved (no regression)." ;;
@@ -5759,11 +5812,11 @@ phase6_nitro_readiness_check() {
     log_info "  ENA Driver (Self-Build)    - ${self_disp}"
     log_info "  --- Nitro instance assurance (advisory) ---"
     log_info "    signal : ${signal}"
-    log_info "    Nitro v2  ${v2_tier}  e.g. ${fam_v2}"
-    log_info "    Nitro v3  ${v3_tier}  e.g. ${fam_v3}"
-    log_info "    Nitro v4  ${v4_tier}  e.g. ${fam_v4}"
-    log_info "    Nitro v5  ${v5_tier}  e.g. ${fam_v5}"
-    log_info "    Nitro v6  ${v6_tier}  e.g. ${fam_v6}"
+    local gen tier
+    while IFS='|' read -r gen tier; do
+      [[ -n "${gen}" ]] || continue
+      log_info "    Nitro ${gen}  ${tier}  $(nitro_family_examples "${gen}")"
+    done <<< "${tiers}"
     log_info "    note: advisory tiers; confirm on the target instance with 'ethtool -i eth0'."
   fi
 
