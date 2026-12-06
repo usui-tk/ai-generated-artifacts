@@ -1675,6 +1675,7 @@ _record_upstream_provenance_patched() {
       "${base}"/distr/ol"${OL_MAJOR_VERSION}"-slim/* 2>/dev/null | sort -u | tr '\n' ';' || true)"
     for a in "${base}/distr/ol${OL_MAJOR_VERSION}-slim/ol${OL_MAJOR_VERSION}-ks.cfg" \
              "${base}/cloud/aws/provision.sh" \
+             "${base}/distr/ol${OL_MAJOR_VERSION}-slim/provision.sh" \
              "${base}/distr/ol${OL_MAJOR_VERSION}-slim/image-scripts.sh"; do
       [[ -f "${a}" ]] && echo "artifact_sha256 $(sha256sum "${a}" 2>/dev/null || echo "unreadable  ${a}")"
     done
@@ -1826,6 +1827,13 @@ _p3_exit_gate() {
     log_error "  [P3GATE] image-scripts.sh fails bash -n: ${imgs}"
     fails=$((fails+1))
   fi
+  # OL8-OL10: the distr provision.sh carries the running-kernel protection
+  # patch (SPEC D.33) -- the patched artifact must still parse.
+  local dprov="${base}/distr/ol${OL_MAJOR_VERSION}-slim/provision.sh"
+  if [[ "${OL_MAJOR_VERSION}" -ge 8 && -f "${dprov}" ]] && ! bash -n "${dprov}" 2>/dev/null; then
+    log_error "  [P3GATE] distr provision.sh fails bash -n after patching: ${dprov}"
+    fails=$((fails+1))
+  fi
 
   # OL5 ONLY: bash-3.2 hostility scan of the GUEST-BOUND env concatenation.
   # First-contact lesson (2026-07-20): build-image.sh concatenates the env
@@ -1876,6 +1884,64 @@ _p3_exit_gate() {
      Reproducibility record: $(_upstream_provenance_file)"
   fi
   log_info "[OLAWS-P3GATE01] PASS (structural; ${advisory})"
+}
+
+# _patch_distr_remove_rpms_unprotect_running_kernel <distr_provision_sh>
+# Running-kernel protection patch for upstream distr::remove_rpms (dnf majors,
+# OL8-OL10; the caller gates on OL_MAJOR_VERSION). SPEC D.33.
+#
+# virt-customize runs the guest's provisioning under the libguestfs APPLIANCE
+# kernel -- the build host's newest kernel -- and dnf's protect_running_kernel
+# (default on) treats the guest package owning /boot/vmlinuz-$(uname -r) as
+# "the running kernel". Record (2026-12-06, OL10.3 guest on an OL10.3 EC2
+# build host): Phase 1 put the latest RHCK on the host (a libguestfs
+# dependency), the ENA hook's dkms -- '(kernel-devel-matched if kernel-core)',
+# unchanged since dkms 3.4.1 -- pulled the SAME latest RHCK into the guest,
+# and upstream's UEK-path common::remove_kernels handed both RHCK kernel-core
+# builds to one `dnf -C -y remove`: "protected packages: kernel-core" ->
+# provisioning died. Reproduced in an OL10.3 root with an emulated appliance
+# kernel release (fails only when the release matches a guest kernel-core).
+# Inside the image build the protection is meaningless (the appliance kernel
+# is the HOST's, never the guest's), so it is disabled for upstream's package
+# removals ONLY, via --setopt -- nothing persists in the image: the shipped
+# AMI's dnf.conf keeps the default protection. OL5-OL7 remove with yum/rpm,
+# which do not protect the running kernel.
+#
+# Returns 0 when applied or already applied, 2 when the upstream anchor is not
+# found exactly once (warns; assumes an upstream refactor). Dies when the
+# substitution does not verify (assert-then-continue).
+_patch_distr_remove_rpms_unprotect_running_kernel() {
+  local f="$1" n
+  if [[ ! -f "${f}" ]]; then
+    log_warn "  Upstream distr provision.sh not found: ${f}"
+    log_warn "  Running-kernel protection patch not applied (SPEC D.33)."
+    return 2
+  fi
+  if grep -Fq '[ol-aws-ami-builder PATCH remove-rpms-unprotect-running-kernel]' "${f}"; then
+    log_info "  Running-kernel protection patch already applied to ${f}"
+    return 0
+  fi
+  # shellcheck disable=SC2016  # literal "$@" in the upstream anchor
+  n="$(grep -c '^  dnf -C -y remove "\$@"$' "${f}" || true)"
+  if [[ "${n}" -ne 1 ]]; then
+    log_warn "  Upstream distr::remove_rpms line '  dnf -C -y remove \"\$@\"' found ${n}x (expected 1) in ${f}."
+    log_warn "  Assuming upstream refactored it; an up-to-date same-major build host can then"
+    log_warn "  hit 'protected packages: kernel-core' during kernel configuration (SPEC D.33)."
+    return 2
+  fi
+  log_info "Applying running-kernel protection patch to upstream ${f##*/oracle-linux-image-tools/} (distr::remove_rpms)"
+  # shellcheck disable=SC2016  # literal "$@" in both anchor and replacement
+  sed -i.unprotect-running-kernel.bak \
+    -e 's|^  dnf -C -y remove "\$@"$|  # [ol-aws-ami-builder PATCH remove-rpms-unprotect-running-kernel] the appliance kernel is the build HOST kernel, never the guest one (SPEC D.33)\n  dnf -C -y --setopt=protect_running_kernel=False remove "$@"|' \
+    "${f}"
+  # shellcheck disable=SC2016  # literal "$@"
+  if grep -Fq '[ol-aws-ami-builder PATCH remove-rpms-unprotect-running-kernel]' "${f}" \
+     && grep -Fqx '  dnf -C -y --setopt=protect_running_kernel=False remove "$@"' "${f}" \
+     && ! grep -q '^  dnf -C -y remove "\$@"$' "${f}"; then
+    log_info "  -> running-kernel protection patch applied (backup at ${f}.unprotect-running-kernel.bak)"
+    return 0
+  fi
+  die "Failed to apply the running-kernel protection patch to ${f}"
 }
 
 phase3_clone_repository() {
@@ -2000,6 +2066,14 @@ phase3_clone_repository() {
       log_warn "  Upstream resolver-cleanup truncate not found in ${provision_common_sh}."
       log_warn "  Assuming the upstream cleanup has been refactored; verify EROFS tolerance manually."
     fi
+  fi
+
+  # Running-kernel protection patch (distr/ol<M>-slim/provision.sh; dnf majors
+  # OL8-OL10 only -- OS-separation: OL5-OL7 remove with yum/rpm, which never
+  # protect the running kernel). See the function header and SPEC D.33.
+  if [[ "${OL_MAJOR_VERSION}" -ge 8 ]]; then
+    _patch_distr_remove_rpms_unprotect_running_kernel \
+      "${WORK_REPO_DIR}/${OL_TOOLS_SUBDIR}/distr/ol${OL_MAJOR_VERSION}-slim/provision.sh" || true
   fi
 
   # Serial-console non-interactive patch v2 (bin/build-image.sh; ALL majors).
@@ -4592,6 +4666,32 @@ derive_oracle_checksum_url() {
 #      For OL7 also include classic 'centos7' (pre-Stream).
 #   4. older oraclelinux majors / generic linuxYYYY (last resort)
 #------------------------------------------------------------------------------
+# classify_os_variant <os_variant> <target_major>
+# Echo the class of an osinfo short-id relative to the target OL major:
+#   native       ol<M>[.<N>] (current osinfo-db short-id; detect_os_variant
+#                tries it FIRST) or the legacy oraclelinux<M>[.<N>]
+#   compatible   rhel<M>[.<N>] / centos-stream[-]<M> (binary-compatible)
+#   other-major  ol<K>... / oraclelinux<K>... of another major
+#   generic      linux20xx
+#   unusual      anything else
+# 2026-12-06 OL10.3 real-build review: 'ol10.3' -- the native id the detector
+# itself selected -- was classed "unusual" because only the legacy
+# oraclelinux<M> form was recognized.
+classify_os_variant() {
+  local v="$1" m="$2"
+  if [[ "${v}" =~ ^(ol|oraclelinux)${m}([.-]|$) ]]; then
+    echo native
+  elif [[ "${v}" =~ ^rhel${m}([.-]|$) ]] || [[ "${v}" =~ ^centos-stream-?${m}$ ]]; then
+    echo compatible
+  elif [[ "${v}" =~ ^(ol|oraclelinux)[0-9]+ ]]; then
+    echo other-major
+  elif [[ "${v}" =~ ^linux ]]; then
+    echo generic
+  else
+    echo unusual
+  fi
+}
+
 detect_os_variant() {
   local major="${OL_MAJOR_VERSION:-10}"
   local update="${OL_UPDATE_VERSION:-1}"
@@ -4770,28 +4870,28 @@ phase4_prepare_env_properties() {
     # major version, so when one of those is selected the build is effectively
     # equivalent. Older or generic fallbacks deserve a stronger warning.
     local target_major="${OL_MAJOR_VERSION}"
-    if [[ "${OS_VARIANT}" =~ ^oraclelinux${target_major}([.-]|$) ]]; then
-      log_info "  Native Oracle Linux ${target_major} profile. Optimal."
-    elif [[ "${OS_VARIANT}" =~ ^rhel${target_major}([.-]|$) ]] \
-       || [[ "${OS_VARIANT}" =~ ^centos-stream-?${target_major}$ ]]; then
-      log_info "  Note: '${OS_VARIANT}' is binary-compatible with Oracle Linux ${target_major}."
-      log_info "  This is an excellent stand-in and produces an equivalent build."
-      log_info "  (To get a native 'oraclelinux${target_major}' entry, update osinfo-db from upstream:"
-      log_info "   https://releases.pagure.org/libosinfo/)"
-    elif [[ "${OS_VARIANT}" =~ ^oraclelinux[0-9]+ ]]; then
-      log_warn "  Note: the chosen variant is from a different OL major than ${target_major}."
-      log_warn "  The build will still produce a working OL${target_major} image, but virt-install"
-      log_warn "  may apply older hardware defaults. Consider updating osinfo-db:"
-      log_warn "    sudo dnf upgrade osinfo-db libosinfo                 # RHEL/OL"
-      log_warn "    sudo apt-get install --only-upgrade osinfo-db        # Debian/Ubuntu"
-    elif [[ "${OS_VARIANT}" =~ ^linux ]]; then
-      log_warn "  Note: a generic Linux profile was selected."
-      log_warn "  The build will work, but virt-install will use minimal defaults."
-      log_warn "  For a more accurate profile, update osinfo-db (see commands above)"
-      log_warn "  or install the latest tarball from https://releases.pagure.org/libosinfo/"
-    else
-      log_warn "  Selected variant '${OS_VARIANT}' is unusual. Verify the build VM behavior."
-    fi
+    case "$(classify_os_variant "${OS_VARIANT}" "${target_major}")" in
+      native)
+        log_info "  Native Oracle Linux ${target_major} profile. Optimal." ;;
+      compatible)
+        log_info "  Note: '${OS_VARIANT}' is binary-compatible with Oracle Linux ${target_major}."
+        log_info "  This is an excellent stand-in and produces an equivalent build."
+        log_info "  (To get a native Oracle Linux entry -- 'ol${target_major}.<N>' -- update osinfo-db from upstream:"
+        log_info "   https://releases.pagure.org/libosinfo/)" ;;
+      other-major)
+        log_warn "  Note: the chosen variant is from a different OL major than ${target_major}."
+        log_warn "  The build will still produce a working OL${target_major} image, but virt-install"
+        log_warn "  may apply older hardware defaults. Consider updating osinfo-db:"
+        log_warn "    sudo dnf upgrade osinfo-db libosinfo                 # RHEL/OL"
+        log_warn "    sudo apt-get install --only-upgrade osinfo-db        # Debian/Ubuntu" ;;
+      generic)
+        log_warn "  Note: a generic Linux profile was selected."
+        log_warn "  The build will work, but virt-install will use minimal defaults."
+        log_warn "  For a more accurate profile, update osinfo-db (see commands above)"
+        log_warn "  or install the latest tarball from https://releases.pagure.org/libosinfo/" ;;
+      *)
+        log_warn "  Selected variant '${OS_VARIANT}' is unusual. Verify the build VM behavior." ;;
+    esac
   fi
 
   # Generate the env.properties file consumed by the build tool

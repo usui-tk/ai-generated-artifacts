@@ -355,4 +355,100 @@ else
   t_pass "guide_ec2_kvm_issue: Case B message is price-free"
 fi
 
+# --- _patch_distr_remove_rpms_unprotect_running_kernel (SPEC D.33) -----------
+# 2026-12-06 OL10.3 real build: the libguestfs appliance ran the build host's
+# RHCK 6.12.0-264.22.1.el10_3, dkms had pulled the SAME RHCK into the guest,
+# and upstream's `dnf -C -y remove` of both RHCK kernel-core builds died with
+# "protected packages: kernel-core". The fixture is upstream's distr::remove_rpms
+# VERBATIM (oracle/oracle-linux cb0a65d, distr/ol10-slim/provision.sh L20-32;
+# identical in ol8-slim/ol9-slim).
+rk="$(mktemp -d)"
+cat > "${rk}/upstream.sh" <<'UPSTREAM_REMOVE_RPMS'
+#######################################
+# Invoke dnf to remove packages
+# Globals:
+#   None
+# Arguments:
+#   List of packages to be removed
+# Returns:
+#   None
+#######################################
+distr::remove_rpms() {
+  # clean_requirements_on_remove is default with dnf
+  dnf -C -y remove "$@"
+}
+UPSTREAM_REMOVE_RPMS
+run_rk() { # <file> -> echoes rc of the patch function (dies -> non-zero)
+  (
+    # shellcheck source=/dev/null
+    . "${MAIN}" >/dev/null 2>&1
+    if _patch_distr_remove_rpms_unprotect_running_kernel "$1" >/dev/null 2>&1; then echo 0; else echo "$?"; fi
+  ) </dev/null
+}
+cp "${rk}/upstream.sh" "${rk}/p.sh"
+assert_eq 0 "$(run_rk "${rk}/p.sh")" "remove-rpms patch: applies to the verbatim upstream distr::remove_rpms"
+assert_eq 1 "$(grep -Fcx '  dnf -C -y --setopt=protect_running_kernel=False remove "$@"' "${rk}/p.sh")" \
+  "remove-rpms patch: exactly one --setopt=protect_running_kernel=False removal line"
+assert_eq 0 "$(grep -c '^  dnf -C -y remove "\$@"$' "${rk}/p.sh" || true)" "remove-rpms patch: the unprotected upstream line is gone"
+assert_eq 1 "$(grep -Fc '[ol-aws-ami-builder PATCH remove-rpms-unprotect-running-kernel]' "${rk}/p.sh")" "remove-rpms patch: marker present once"
+if bash -n "${rk}/p.sh" 2>/dev/null; then t_pass "remove-rpms patch: patched file parses"; else t_fail "remove-rpms patch: patched file parses"; fi
+if [ -f "${rk}/p.sh.unprotect-running-kernel.bak" ] && cmp -s "${rk}/p.sh.unprotect-running-kernel.bak" "${rk}/upstream.sh"; then
+  t_pass "remove-rpms patch: .bak holds the pristine upstream bytes"
+else
+  t_fail "remove-rpms patch: .bak holds the pristine upstream bytes"
+fi
+# behavioral: "$@" survived the sed -- the patched function passes the package
+# list through unchanged behind the setopt (mock dnf echoes its argv).
+argv="$(bash -c '. "$1"; dnf() { printf "%s|" "$@"; }; distr::remove_rpms kernel-core-A kernel-core-B' _ "${rk}/p.sh")"
+assert_eq '-C|-y|--setopt=protect_running_kernel=False|remove|kernel-core-A|kernel-core-B|' "${argv}" \
+  "remove-rpms patch: patched distr::remove_rpms argv (setopt + pass-through package list)"
+sum1="$(sha256sum < "${rk}/p.sh")"
+assert_eq 0 "$(run_rk "${rk}/p.sh")" "remove-rpms patch: re-apply is a no-op success (idempotency guard)"
+assert_eq "${sum1}" "$(sha256sum < "${rk}/p.sh")" "remove-rpms patch: re-apply leaves the file byte-identical"
+# anchor drift -> warn + rc 2 + untouched (refactored upstream / duplicated line / missing file)
+sed 's/dnf -C -y remove/dnf -y remove/' "${rk}/upstream.sh" > "${rk}/drift.sh"
+assert_eq 2 "$(run_rk "${rk}/drift.sh")" "remove-rpms patch: refactored upstream line -> rc 2 (warn, not applied)"
+if cmp -s "${rk}/drift.sh" <(sed 's/dnf -C -y remove/dnf -y remove/' "${rk}/upstream.sh"); then
+  t_pass "remove-rpms patch: refactored upstream file left untouched"
+else
+  t_fail "remove-rpms patch: refactored upstream file left untouched"
+fi
+{ cat "${rk}/upstream.sh"; printf '%s\n' 'other() {' '  dnf -C -y remove "$@"' '}'; } > "${rk}/dup.sh"
+assert_eq 2 "$(run_rk "${rk}/dup.sh")" "remove-rpms patch: anchor found twice -> rc 2 (ambiguous, not applied)"
+assert_eq 2 "$(run_rk "${rk}/absent.sh")" "remove-rpms patch: missing distr provision.sh -> rc 2"
+# OS separation: the call site gates on the dnf majors (OL8-OL10) only.
+# shellcheck disable=SC2016  # literal wrapper source text
+if grep -A1 -F 'if [[ "${OL_MAJOR_VERSION}" -ge 8 ]]; then' "${MAIN}" | grep -Fq '_patch_distr_remove_rpms_unprotect_running_kernel'; then
+  t_pass "remove-rpms patch: call site gated on OL_MAJOR_VERSION >= 8 (yum majors untouched)"
+else
+  t_fail "remove-rpms patch: call site gated on OL_MAJOR_VERSION >= 8 (yum majors untouched)"
+fi
+rm -rf "${rk}"
+
+# --- classify_os_variant (2026-12-06 OL10.3 real-build review) ---------------
+# The detector's FIRST choice ('ol<M>.<N>', current osinfo-db) must class as
+# native; before the fix 'ol10.3' fell through to "unusual". 'ol1' pins the
+# prefix boundary (it must not class as OL10-native).
+# row: variant | target_major | expected_class
+while IFS='|' read -r v m want; do
+  [ -z "${v}" ] && continue
+  got="$(
+    # shellcheck source=/dev/null
+    . "${MAIN}" >/dev/null 2>&1
+    classify_os_variant "${v}" "${m}"
+  )"
+  assert_eq "${want}" "${got}" "classify_os_variant: ${v} @ OL${m} -> ${want}"
+done <<'VARIANTS'
+ol10.3|10|native
+ol10|10|native
+oraclelinux10.0|10|native
+rhel10.3|10|compatible
+centos-stream10|10|compatible
+ol9.6|10|other-major
+oraclelinux9|10|other-major
+ol1|10|other-major
+linux2024|10|generic
+win2k22|10|unusual
+VARIANTS
+
 t_done

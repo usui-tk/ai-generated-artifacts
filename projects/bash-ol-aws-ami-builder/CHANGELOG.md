@@ -20,6 +20,59 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Fixed (2026-12-06 — first OL10.3 real build: "protected packages: kernel-core"; SPEC D.33)
+- **OL8-OL10: upstream's RHCK removal no longer dies on an up-to-date
+  same-major build host.** The first OL10.3 build (OL10.3 EC2
+  `r8i.xlarge` host) died in Phase 5 at upstream's UEK-path kernel
+  configuration with "The operation would result in removing the
+  following protected packages: kernel-core". Cause: virt-customize runs
+  the guest's provisioning under the libguestfs appliance, which boots
+  the build host's newest kernel (Phase 1 had installed the latest RHCK
+  `6.12.0-264.22.1.el10_3` on the host as a libguestfs dependency); the
+  ENA hook's `dkms` -- `(kernel-devel-matched if kernel-core)`, present on
+  every u1-u3 build, so not new -- pulled the SAME RHCK into the guest;
+  upstream's `common::remove_kernels kernel` passed both RHCK
+  `kernel-core` builds to one `dnf -C -y remove`; and libdnf's
+  `running_kernel()` (package owning `/boot/vmlinuz-$(uname -r)`) made
+  the guest's 264.22.1 "the running kernel", protected by default. The
+  new factor was the host (an OL10 host and the guest take the latest
+  RHCK from the same repositories), not the ISO move.
+- **Fix: new upstream runtime patch `[ol-aws-ami-builder PATCH
+  remove-rpms-unprotect-running-kernel]`** (Phase 3, gated on
+  `OL_MAJOR_VERSION >= 8`; yum majors never protect the running kernel):
+  upstream's `distr::remove_rpms` becomes `dnf -C -y
+  --setopt=protect_running_kernel=False remove "$@"`. The protection is
+  meaningless inside the build (the appliance kernel is the host's), the
+  option is scoped to upstream's removals, and nothing is written to the
+  guest's `dnf.conf` -- the shipped AMI keeps the default protection.
+  Unique-anchor match or warn + untouched; verified substitution or die;
+  `grep -Fq` marker guard; P3GATE now `bash -n`s the patched distr
+  `provision.sh` (OL8-OL10) and the provenance record hashes it.
+- **Pre-landing proof (hermetic reproduction):** an OL10.3 root
+  bootstrapped from Oracle's repos (OL10 dnf 4.20.0 / libdnf 0.73.1) with
+  both RHCK builds and an `LD_PRELOAD` `uname` shim ran upstream's real
+  `common::remove_kernels`: unpatched + matching release reproduced the
+  exact real-build error; the wrapper's own patch function applied to the
+  real ol8/ol9/ol10-slim files (one unique hit each, all parse) made the
+  same case remove both builds; both non-matching controls passed;
+  `protect_running_kernel` stayed `True` in the root afterwards.
+- **Phase-4 variant notice: `ol10.3` is no longer "unusual".** The
+  current-osinfo-db short-id that `detect_os_variant` tries first was
+  classed "unusual. Verify the build VM behavior" (only `oraclelinux<M>`
+  counted as native). Classification moved into the testable
+  `classify_os_variant` (native `ol<M>`/`oraclelinux<M>`; compatible
+  `rhel<M>`/`centos-stream[-]<M>`; other-major; generic; unusual); the
+  compatible-branch hint now names the `ol<M>.<N>` form.
+- Docs: SPEC D.33 (record + reproduction table) and the Phase-3 patch
+  inventory row; the inventory also gains the previously missing
+  `serial-noninteractive` and `resolver-cleanup-erofs` rows. README (both
+  languages) section 11 gains the troubleshooting entry. TESTING.md gains
+  the 2026-12-06 real-build failure note.
+- Tests: B-T3 98 (was 74) -- 14 patch-function pins on upstream's
+  `distr::remove_rpms` copied verbatim (incl. a mock-`dnf` argv proof that
+  `"$@"` survived the `sed`) and 10 `classify_os_variant` rows; B-T6
+  marker census 14 -> 15 (16 asserts). Suite baseline 837 -> **862**.
+
 ### Changed (2026-12-06 — OL10 template moved to 10.3, OL9 template moved to 9.9; release-agnostic ISO-pin test)
 - **OL10 template moved to Oracle Linux 10.3**
   (`OracleLinux-R10-U3-x86_64-dvd.iso`) and **OL9 template moved to

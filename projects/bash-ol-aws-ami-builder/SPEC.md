@@ -1460,6 +1460,9 @@ identifier. All are applied inside `phase3_clone_repository`. Current markers:
 | `[ol-aws-ami-builder PATCH sos-package]` | `distr/ol${N}-slim/ol${N}-ks.cfg` | `OL_MAJOR_VERSION >= 7` (always on; OL6 lists `sos` directly in its synthesized kickstart) | `_ks_add_sos_package`: insert `sos` (sosreport tooling) directly under the first `%packages` line, so every AMI can produce a sosreport out of the box — logged as `[OLAWS-SOS01]`; dies when the kickstart has no `%packages` section (assert-then-write) |
 | `[ol-aws-ami-builder PATCH amazon-time-sync]` | `cloud/aws/provision.sh` | `AMAZON_TIME_SYNC == "yes"` (OPT-IN; default OFF — env key or `--enable-amazon-time-sync`) | Append a guest-side block that adds 169.254.169.123 as the preferred time source (`/etc/chrony.conf` on OL7-OL10, `/etc/ntp.conf` on OL6; the guest block detects which file exists and re-checks before appending) — logged as `[OLAWS-TIMESYNC01]`, see B.14 |
 | `[ol-aws-ami-builder PATCH selinux-relabel-fallback]` | `bin/build-image.sh` | host libguestfs lacks the `selinuxrelabel` optgroup | Schedule a first-boot `/.autorelabel` instead of the offline relabel when the build host's libguestfs cannot relabel — see D.17 |
+| `[ol-aws-ami-builder PATCH serial-noninteractive]` | `bin/build-image.sh` | all majors (behavior changes only when `SERIAL_CONSOLE=yes`) | Make the `SERIAL_CONSOLE=yes` virt-install branch non-interactive (`--wait`/`--noautoconsole`; pty kept, virtlogd `<log>` capture under `/var/log/libvirt/qemu/`) — see D.32 record #3/#4 |
+| `[ol-aws-ami-builder PATCH resolver-cleanup-erofs]` | `bin/provision-common.sh` | all majors | Tolerate EROFS on the cleanup `: > /etc/resolv.conf` (newer guestfs-tools bind-mount the appliance's resolv.conf read-only over the guest's; `--truncate` ships it clean) — see D.32 record #9 |
+| `[ol-aws-ami-builder PATCH remove-rpms-unprotect-running-kernel]` | `distr/ol${N}-slim/provision.sh` | `OL_MAJOR_VERSION >= 8` (dnf majors) | `distr::remove_rpms` runs `dnf -C -y --setopt=protect_running_kernel=False remove "$@"`: the libguestfs appliance kernel is the build HOST's, so dnf's running-kernel protection is a false positive inside the build (it killed the RHCK removal on an up-to-date same-major host); scoped to upstream's removals, nothing persists in the AMI — see D.33 |
 
 Phase 3 ends with two compensating controls for the tracked-at-HEAD upstream
 (user decision 2026-07-11: always latest, never pinned): the
@@ -4792,3 +4795,106 @@ NEXT boot generation — but the permissive boots logged the complete
 would-be-denial preview, and it is exactly two benign entries per
 instance (`ifconfig_t` and `restorecon_t` read/write on an `initrc_t`
 unix_dgram syslog socket) — a favorable signal for enforcing.
+
+---
+
+## D.33 OL8-OL10: dnf refuses the RHCK removal — "protected packages: kernel-core" (appliance kernel = a guest kernel)
+
+**Symptom (2026-12-06, first OL10.3 real build; OL10.3 EC2 `r8i.xlarge`
+build host).** Provisioning died in upstream's kernel configuration, right
+after the `kernel` meta package was removed:
+
+```
+--- Configure kernel: UEK ---
+--- Target kernel: 6.12.0-208.112.5.4.el10uek.x86_64 ---
+...
+Error:
+ Problem: The operation would result in removing the following protected packages: kernel-core
+virt-customize: error: /bin/bash /tmp/provision.d/provision.sh: command exited with an error
+```
+
+**Root cause — a build-environment artifact leaking into the guest (the
+record-#9 family).** Four facts, each from a primary source:
+
+1. *The appliance runs the host's newest kernel.* virt-customize executes
+   the guest's provisioning chrooted inside the libguestfs appliance, which
+   boots the build host's newest kernel. Phase 1 had put the latest RHCK
+   (`kernel-core-6.12.0-264.22.1.el10_3`) on the OL10 host as a libguestfs
+   dependency; the in-guest SSM hook's `uname -r` printed exactly that
+   release ("host 6.12.0-264.22.1.el10_3.x86_64").
+2. *The guest got the same RHCK.* The ENA hook installs `dkms` from the OL10
+   developer EPEL; `dkms` carries `Requires: (kernel-devel-matched if
+   kernel-core)`, and the guest still held the media RHCK
+   (`264.14.1`), so dnf pulled the latest `kernel-devel-matched` and with it
+   `kernel-core-6.12.0-264.22.1.el10_3` into the guest. The dependency is
+   NOT new: a scripted metadata probe shows it on every `dkms` build in the
+   u1, u2 and u3 trees (3.4.1 through 3.4.4).
+3. *Upstream removes all RHCK builds in one transaction.* For `KERNEL=uek`,
+   `distr::kernel_config` calls `common::remove_kernels kernel`, which hands
+   every `rpm -qa kernel-core` hit (both 264.14.1 and 264.22.1) to a single
+   `distr::remove_rpms` → `dnf -C -y remove`.
+4. *dnf protects "the running kernel" by release string.* libdnf's
+   `running_kernel()` takes `uname().release` and treats the installed
+   package owning `/boot/vmlinuz-<release>` (fallback
+   `/lib/modules/<release>`) as running; with `protect_running_kernel`
+   (default on) that package — here the guest's 264.22.1 — is protected,
+   and the whole removal is refused.
+
+What changed is therefore the **host**, not the guest content: an
+up-to-date OL10 host and the guest both take the latest RHCK from the same
+repositories, so OL10-on-OL10 collides on essentially every build, while the
+earlier runs (e.g. the 2026-07-27 Fedora 44 host) could never match an el10
+release. The same class can arise for OL8/OL9 on a same-major host, or
+without `dkms` when the host's RHCK equals the guest's media RHCK.
+OL5-OL7 remove with yum/rpm, which do not protect the running kernel.
+
+**Reproduction (pre-landing, hermetic).** An OL10.3 root bootstrapped from
+Oracle's repos (OL10 `dnf-4.20.0` / `libdnf-0.73.1`) holding both RHCK
+`kernel-core` builds, with the appliance release emulated by an `LD_PRELOAD`
+`uname` shim, ran upstream's real `bin/provision-common.sh` +
+`distr/ol10-slim/provision.sh` (`common::remove_kernels kernel`) on a fresh
+copy per case:
+
+| upstream code | emulated appliance release | result |
+|---|---|---|
+| unpatched | `6.12.0-264.22.1.el10_3.x86_64` (= a guest kernel-core) | **rc=1, the exact real-build error** |
+| unpatched | `6.12.0-208.112.5.4.el10uek.x86_64` (no match) | rc=0, both removed |
+| patched | `6.12.0-264.22.1.el10_3.x86_64` | **rc=0, both removed** |
+| patched | `6.12.0-208.112.5.4.el10uek.x86_64` | rc=0, both removed |
+
+**Fix.** A new upstream runtime patch, `[ol-aws-ami-builder PATCH
+remove-rpms-unprotect-running-kernel]` (function
+`_patch_distr_remove_rpms_unprotect_running_kernel`, Phase 3, gated on
+`OL_MAJOR_VERSION >= 8`), rewrites upstream's `distr::remove_rpms` line
+`dnf -C -y remove "$@"` (identical in ol8/ol9/ol10-slim) to
+`dnf -C -y --setopt=protect_running_kernel=False remove "$@"`. Inside the
+image build the protection is meaningless — the appliance kernel is the
+host's, never the guest's — and the option scopes the change to upstream's
+package removals only: nothing is written to the guest's `dnf.conf`, so the
+shipped AMI keeps the default protection (verified: `protect_running_kernel
+= True` in the root after the patched run). The anchor must match exactly
+once (otherwise: warn, rc 2, file untouched — an upstream refactor is
+assumed); the substitution is verified (marker present, new line present,
+old line gone) or the build dies; the `grep -Fq` marker guard makes re-runs
+no-ops; the Phase-3 exit gate now also `bash -n`s the patched distr
+`provision.sh` on OL8-OL10, and the provenance record hashes it. Applied
+to the real upstream ol8/ol9/ol10-slim files: one unique hit each, all
+parse.
+
+**Same-run finding (message truthfulness).** The Phase-4 variant notice
+classed `ol10.3` — the current-osinfo-db short-id that `detect_os_variant`
+itself tries FIRST — as "unusual. Verify the build VM behavior", because
+only the legacy `oraclelinux<M>` form counted as native. The classification
+is now the testable `classify_os_variant` (native: `ol<M>` /
+`oraclelinux<M>`; compatible: `rhel<M>` / `centos-stream[-]<M>`;
+other-major; generic; unusual), and the compatible-branch hint names the
+`ol<M>.<N>` form.
+
+**Prevention.** `t003` pins the patch function on upstream's
+`distr::remove_rpms` copied verbatim (applies once; the protected line is
+gone; the `.bak` holds the pristine bytes; a mock `dnf` proves the argv —
+setopt plus the untouched package list, i.e. `"$@"` survived the `sed`;
+re-apply is byte-identical; drifted, duplicated or missing anchors return
+rc 2 without touching the file; the call site is gated on
+`OL_MAJOR_VERSION >= 8`) and the variant classes (10 rows, including the
+`ol1`-is-not-OL10 prefix boundary). `t007`'s marker census is 15.

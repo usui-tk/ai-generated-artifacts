@@ -23,7 +23,8 @@ MAIN="${PROJ}/build-ol-aws-ami.sh"
 
 mapfile -t markers < <(grep -oE 'ol-aws-ami-builder PATCH [a-z0-9-]+' "${MAIN}" | sort -u)
 
-assert_eq 14 "${#markers[@]}" "idempotency: expected number of distinct PATCH markers"
+# 15 since 2026-12-06: + remove-rpms-unprotect-running-kernel (SPEC D.33).
+assert_eq 15 "${#markers[@]}" "idempotency: expected number of distinct PATCH markers"
 
 for m in "${markers[@]}"; do
   guards="$(grep -Fc "grep -Fq '[${m}]'" "${MAIN}" || true)"

@@ -664,6 +664,10 @@ sudo usermod -aG kvm,libvirt $USER
 # グループ変更を反映するため再ログインが必要
 ```
 
+### Phase 5 で `The operation would result in removing the following protected packages: kernel-core`
+
+→ 2026-12-06 の版で修正済みです(CHANGELOG と SPEC D.33 を参照)。ゲストのプロビジョニングは libguestfs の作業用 VM の中で実行され、その VM は**ビルドホスト**の最新カーネルで起動します。対象と同じメジャーの最新ホストでビルドすると(OL10.3 の EC2 ホストで OL10.3 をビルドした際に初めて発生)、ゲストにそのカーネルと同じ版の RHCK が入ることがあります(ENA フックの `dkms` が `kernel-devel-matched` への依存で最新の RHCK を取り込むため)。その結果、UEK 構成にするための upstream の RHCK 削除を、dnf の「実行中カーネルの保護」が拒否していました。現在はラッパーが upstream のパッケージ削除関数(OL8〜OL10)にパッチを当て、ビルド中だけこの保護を外します。出荷される AMI の保護設定は変わりません。古い版を使っている場合は、別メジャーのホスト(OL10 を対象にするなら OL9 や Fedora のホスト)でビルドするか、最新版に更新してください。
+
 ### Phase 8 で `ClientError: Unsupported kernel version`
 
 → AWS VM Import が OL10 のカーネルを未認識。`import-image` 経由ならこのエラーになりますが、本スクリプトは `import-snapshot` を使うため**本来は発生しません**。発生した場合は AWS サポートに OL10 サポート追加を依頼してください。
