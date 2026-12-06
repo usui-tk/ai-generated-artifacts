@@ -454,7 +454,8 @@ VARIANTS
 # --- nitro_assurance_tiers / nitro_family_examples (2026-12-06 AWS re-measure) --
 # Thresholds per the AWS "Instances built on the AWS Nitro System" requirements:
 # ENA 2.2.9g recommended for v4, REQUIRED for v5 or later (<2.2.9 -> ENI attach
-# fails on v5+), <1.2.0 -> ENAv3 attach fails on v4+. v7 follows the v5+ rule.
+# fails on v5+), <1.2.0 -> ENAv3 attach fails on v4+ and is listed unsupported
+# on v2/v3 too (2026-12-06 adjudication). v7 follows the v5+ rule.
 # row: ena_version | kver | v2 v3 v4 v5 v6 v7 (tier prefix up to the first space)
 while IFS='|' read -r ver kv want; do
   [ -z "${want}" ] && continue
@@ -469,11 +470,25 @@ done <<'TIERS'
 2.2.9|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
 2.2.8|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED DEGRADED NOT-ASSURED NOT-ASSURED NOT-ASSURED
 1.2.0|4.1.12-124.48.6.el6uek.x86_64|ASSURED ASSURED DEGRADED NOT-ASSURED NOT-ASSURED NOT-ASSURED
-1.1.2|4.1.12-124.48.6.el6uek.x86_64|ASSURED ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED
+1.1.2|4.1.12-124.48.6.el6uek.x86_64|NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED
+1.1.3K|4.1.12-124.48.6.el6uek.x86_64|NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED NOT-ASSURED
 garbage|6.12.0-208.112.5.4.el10uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
 |3.10.0-1160.el7.x86_64|ASSURED ASSURED SUPPORTED SUPPORTED SUPPORTED SUPPORTED
 |5.15.0-322.203.3.3.el8uek.x86_64|ASSURED ASSURED ASSURED ASSURED ASSURED ASSURED
 TIERS
+# v2/v3 below 1.2.0 are NOT-ASSURED on the AWS support statement only: their
+# reason must say so and must NOT claim the ENAv3 attach failure, which the
+# sources document for Nitro v4 (ENAv3) alone; v4 keeps the ENAv3 reason.
+old_tiers="$(
+  # shellcheck source=/dev/null
+  . "${MAIN}" >/dev/null 2>&1
+  nitro_assurance_tiers 1.1.2 4.1.12-124.48.6.el6uek.x86_64
+)"
+old_v2="$(printf '%s\n' "${old_tiers}" | grep '^v2|' || true)"
+old_v4="$(printf '%s\n' "${old_tiers}" | grep '^v4|' || true)"
+assert_match "${old_v2}" '^v2\|NOT-ASSURED \(driver <1\.2\.0: unsupported per AWS Nitro requirements for all pre-v5 Nitro' "nitro tiers: v2 below 1.2.0 cites the AWS support statement"
+assert_eq "" "$(printf '%s' "${old_v2}" | grep -o 'ENAv3 ENI attach fails' || true)" "nitro tiers: v2 reason does not claim the ENAv3 attach failure"
+assert_match "${old_v4}" '^v4\|NOT-ASSURED \(driver <1\.2\.0: ENAv3 ENI attach fails' "nitro tiers: v4 below 1.2.0 keeps the documented ENAv3 attach failure"
 fam="$(
   # shellcheck source=/dev/null
   . "${MAIN}" >/dev/null 2>&1

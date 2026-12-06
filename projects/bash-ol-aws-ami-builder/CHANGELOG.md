@@ -20,6 +20,47 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Changed (2026-12-06 — Nitro v2/v3 with an ENA driver below 1.2.0 is NOT-ASSURED; evidence-based adjudication of the 0023 open question)
+- **Question.** The AWS Nitro instance requirements list ENA Linux drivers
+  earlier than `1.2.0` as unsupported, with ENI attachment failures, on "all
+  Nitro versions prior to v5" (re-fetched 2026-12-06). Read literally that
+  covers v2/v3, which the tiers still reported `ASSURED`. The user asked for
+  a thorough investigation before deciding.
+- **Evidence (primary sources; scripted probes over full git histories).**
+  amzn-drivers `ENA_Linux_Best_Practices.rst` (since 2021-07): drivers older
+  than v1.2 "fail to attach ENAv3 ENI", and ENAv3 is on the majority of
+  Nitro v4 types. The archived EC2 User Guide (`awsdocs/amazon-ec2-user-guide`,
+  2021-2023): the `< 1.2` attach-failure sentence appears only in the C6gn
+  (2021-01), M6i, C6i and R6i notes — all Nitro v4 (amzn-drivers names
+  c6gn/m6i as Nitro v4). The AWS Knowledge Center sixth-generation article
+  scopes the `< 1.2.0g` hard failure to sixth generation and later and says
+  C6g/M6g/R6g — Nitro v2 on the AWS list — need no updated driver. Driver
+  `1.2.0` shipped on 2017-07-13, before the first Nitro v2 type (C5,
+  2017-11-06), and its release notes tie nothing to an instance generation.
+- **Adjudication.** The failure mechanism is documented for ENAv3 / Nitro v4
+  only, but the current AWS support statement covers v2/v3; with the AWS
+  sources disagreeing, v2/v3 below `1.2.0` cannot be assured. They are now
+  `NOT-ASSURED` with a reason distinct from v4's: "unsupported per AWS Nitro
+  requirements for all pre-v5 Nitro; attach failure documented for ENAv3
+  only". v4-v7 below `1.2.0` keep "ENAv3 ENI attach fails". The `< 1.2.0`
+  `[WARN]` no longer says "Nitro v2/v3 unaffected"; it now says AWS lists
+  the driver as unsupported on v2/v3 as well and asks for a refresh for any
+  Nitro target. Still advisory only (CHECK 1-4 remain the boot gate).
+- **Impact.** Only images whose ENA driver is below `1.2.0` (e.g. OL6's stock
+  UEK4 `1.1.2` under `--skip-ena-driver`) change; every self-built pin is
+  `>= 2.2.9`, so a default build still reports `ASSURED` everywhere.
+- **SPEC.** The Phase-6 driver x generation table's `< 1.2.0` row now reads
+  `NOT-ASSURED` for v2/v3; the "open question" note is replaced by an
+  adjudication record with the four-source table and a re-evaluate-if-AWS-
+  rewords clause. README unchanged (no tier table).
+- Tests: B-T3 111 -> 115 (a `1.1.3K` suffix row; the `1.1.2` row now expects
+  v2-v7 NOT-ASSURED; 3 reason pins: the v2 reason cites the AWS support
+  statement and does not claim the ENAv3 failure, v4 keeps it). Negative
+  controls in a throwaway copy: v2/v3 reusing the ENAv3 reason FAILS exactly
+  the two v2 pins; v2/v3 reverted to ASSURED FAILS the two rows and the
+  citation pin. Suite baseline 875 -> **879** (optional-tool figures
+  re-measured: 878/1 without `ksvalidator`, 876/1 without `modinfo`).
+
 ### Changed (2026-12-06 — Phase-6 Nitro assurance tiers refreshed after re:Invent 2026: Nitro v7, AWS 2.2.9g floor; user-approved)
 - **Context.** The first OL10.3 build's Phase-6 report listed Nitro v2-v6 with
   2025-era example families and applied the amzn-drivers ENAv3 thresholds
@@ -71,7 +112,8 @@ This CHANGELOG is **English only** per the repository-wide
   prior to v5", which read literally includes v2/v3. The code keeps v2/v3
   ASSURED (ENAv1/ENAv2 devices; the amzn-drivers ENAv3 scoping) pending user
   adjudication. No shipped build is affected (every self-built pin is
-  `>= 2.2.9`).
+  `>= 2.2.9`). *(Resolved the same day: see the v2/v3 adjudication entry
+  above.)*
 - Tests: B-T3 98 -> 111 (8 table-driven `nitro_assurance_tiers` rows, 4
   `nitro_family_examples` pins, 1 x86-64-only pin; negative control: an
   injected `M8g` FAILS exactly that pin). Suite baseline 862 -> **875**.

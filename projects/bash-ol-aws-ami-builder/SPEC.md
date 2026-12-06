@@ -572,15 +572,32 @@ driver's `MODULE_VERSION` is present (`modinfo`):
 
 | ENA driver | v2 / v3 | v4 | v5 / v6 / v7 |
 |---|---|---|---|
-| `< 1.2.0` | `ASSURED` | `NOT-ASSURED` (ENAv3 ENI attach fails) | `NOT-ASSURED` |
+| `< 1.2.0` | `NOT-ASSURED` (unsupported per AWS; failure documented for ENAv3 only) | `NOT-ASSURED` (ENAv3 ENI attach fails) | `NOT-ASSURED` |
 | `1.2.0 ≤ x < 2.2.9` | `ASSURED` | `DEGRADED` (ENAv3 perf degradation) | `NOT-ASSURED` (2.2.9g required; attach fails) |
 | `≥ 2.2.9` | `ASSURED` | `ASSURED` | `ASSURED` |
 
-Nitro v2/v3 (ENAv1/ENAv2 devices) stay `ASSURED`: the ENAv3 thresholds are
-the ones the amzn-drivers best-practices material scopes to v4+. (The AWS page
-words the `< 1.2.0` failure as applying to "all Nitro versions prior to v5";
-whether that literally includes v2/v3 is an open question recorded in the
-2026-12-06 CHANGELOG entry — the tiers keep the ENAv3 reading until resolved.)
+**Nitro v2/v3 below `1.2.0` — adjudication record (2026-12-06).** The AWS page
+lists drivers earlier than `1.2.0` as unsupported, with ENI attachment
+failures, on "all Nitro versions prior to v5" — read literally, v2/v3/v4.
+Every source that documents the failure *mechanism* scopes it to the ENAv3
+device, which amzn-drivers places on the majority of Nitro v4 types:
+
+| Source (primary) | Scope of the `< 1.2.0` attach failure |
+|---|---|
+| AWS EC2 Instance Types guide, Nitro instance requirements (current) | "All Nitro versions prior to v5" |
+| amzn-drivers `ENA_Linux_Best_Practices.rst` (since 2021-07) | drivers older than v1.2 "fail to attach ENAv3 ENI" |
+| EC2 User Guide 2021–2023 (archived `awsdocs/amazon-ec2-user-guide`, full history scripted) | only the C6gn, M6i, C6i and R6i notes — all Nitro v4 |
+| AWS Knowledge Center, sixth-generation-and-later ENA article | sixth generation and later; C6g/M6g/R6g (Nitro v2) need no updated driver |
+
+Driver `1.2.0` shipped on 2017-07-13, before the first Nitro v2 type (C5,
+2017-11); its release notes (an RX out-of-order buffer-refill feature and
+bug fixes) tie nothing to an instance generation, and the earliest failure
+statement found is the C6gn note of 2021-01 (Nitro v4).
+Because the AWS sources disagree, v2/v3 below `1.2.0` cannot be assured:
+they are `NOT-ASSURED`, with a reason that cites the AWS support statement
+and does **not** claim the ENAv3 attach failure (pinned in t003). The
+`< 1.2.0` warning says the same. Re-evaluate if AWS rewords the requirement.
+
 UEK ships ENA **in-tree with no `MODULE_VERSION`**, so the report falls back to
 a **coarse kernel proxy**: a kernel below major.minor `4.18` is reported
 `SUPPORTED` on v4–v7 (ENAv2 mode; UEK may backport — verify with `ethtool -i`),

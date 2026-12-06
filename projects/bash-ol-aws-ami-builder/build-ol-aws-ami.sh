@@ -4674,12 +4674,20 @@ derive_oracle_checksum_url() {
 # RECOMMENDED for Nitro v4 and REQUIRED for Nitro v5 or later, and drivers
 # earlier than 2.2.9 on v5 (earlier than 1.2.0 on the versions before v5)
 # fail ENI attachment. Hence, for a driver that exposes MODULE_VERSION:
-#   < 1.2.0          v4..v7 NOT-ASSURED (ENAv3 ENI attach fails)
+#   < 1.2.0          v2..v7 NOT-ASSURED -- v4..v7: ENAv3 ENI attach fails;
+#                    v2/v3: unsupported per the AWS page (see below)
 #   1.2.0 .. <2.2.9  v4 DEGRADED (ENAv3 perf degradation);
 #                    v5..v7 NOT-ASSURED (2.2.9g required; ENI attach fails)
 #   >= 2.2.9         all ASSURED
-# Nitro v2/v3 (ENAv1/ENAv2 devices) stay ASSURED: the ENAv3 thresholds above
-# are what the amzn-drivers best-practices material scopes to v4+.
+# Nitro v2/v3 below 1.2.0 (adjudicated 2026-12-06, SPEC Phase 6): the AWS
+# page lists < 1.2.0 as unsupported on "all Nitro versions prior to v5",
+# while every source that documents the failure MECHANISM scopes it to
+# ENAv3 / Nitro v4 (amzn-drivers ENA_Linux_Best_Practices.rst: "fail to
+# attach ENAv3 ENI"; the 2021-2023 EC2 User Guide notes name only
+# C6gn/M6i/C6i/R6i; the AWS Knowledge Center gen-6 article exempts
+# C6g/M6g/R6g, which are Nitro v2). The AWS sources disagree, so v2/v3 are
+# NOT-ASSURED (cannot be assured) with a reason that states the support
+# statement and does NOT claim a documented ENAv3-style failure.
 # An unparseable version leaves every tier ASSURED (the caller's signal line
 # tells the operator to verify with ethtool -i).
 # In-tree ENA without MODULE_VERSION (empty arg): coarse kernel proxy -- a
@@ -4694,6 +4702,8 @@ nitro_assurance_tiers() {
     vnum="$(printf '%s' "${ver}" | grep -oE '^[0-9]+(\.[0-9]+){1,2}' || true)"
     if [[ -n "${vnum}" ]]; then
       if [[ "$(printf '1.2.0\n%s\n' "${vnum}" | sort -V | head -1)" != "1.2.0" ]]; then
+        t2="NOT-ASSURED (driver <1.2.0: unsupported per AWS Nitro requirements for all pre-v5 Nitro; attach failure documented for ENAv3 only; refresh driver)"
+        t3="${t2}"
         t4="NOT-ASSURED (driver <1.2.0: ENAv3 ENI attach fails; refresh driver)"
         t5p="${t4}"
       elif [[ "$(printf '2.2.9\n%s\n' "${vnum}" | sort -V | head -1)" != "2.2.9" ]]; then
@@ -5702,9 +5712,10 @@ phase6_nitro_readiness_check() {
   # --- Nitro instance assurance report (advisory) ----------------------------
   # ENA is required for every Nitro generation (gated by CHECK 2). What varies by
   # generation is the driver floor: ENAv3 is the device generation on the
-  # majority of Nitro v4+ instance types (Nitro v2/v3 use ENAv1/ENAv2), and the
-  # AWS Nitro instance requirements make ENA 2.2.9g RECOMMENDED for v4 and
-  # REQUIRED for v5 or later. The per-generation tiers (v2..v7) and the
+  # majority of Nitro v4 instance types (it is not documented for Nitro
+  # v2/v3), and the AWS Nitro instance requirements make ENA 2.2.9g
+  # RECOMMENDED for v4 and REQUIRED for v5 or later, and list drivers below
+  # 1.2.0 as unsupported on every generation before v5. The per-generation tiers (v2..v7) and the
   # representative x86-64 families come from the pure helpers
   # nitro_assurance_tiers / nitro_family_examples (thresholds, the in-tree
   # kernel proxy and the family rules are documented there and pinned in t003).
@@ -5759,7 +5770,7 @@ phase6_nitro_readiness_check() {
     # default driver (e.g. OL6's ENA 1.1.2) still reach AMI registration.
     case "${t_v4}" in
       NOT-ASSURED*)
-        log_warn "  ENA driver ${ena_ver} < 1.2.0: ENAv3 ENI attach fails on Nitro v4+ (advisory, not aborting). Nitro v2/v3 unaffected; refresh the ENA driver for v4+ targets." ;;
+        log_warn "  ENA driver ${ena_ver} < 1.2.0: ENAv3 ENI attach fails on Nitro v4+, and AWS lists it as unsupported on Nitro v2/v3 as well (advisory, not aborting). Refresh the ENA driver for any Nitro target." ;;
       DEGRADED*)
         case "${t_v5}" in
           NOT-ASSURED*)
