@@ -177,6 +177,11 @@ ENA_DRIVER_BUILD=1
 # Resolved ENA self-build pin (filled by load_env from install-ena-driver.sh when
 # ENA_DRIVER_BUILD=1); stays empty for a pure OL AMI. Used in the AMI name/desc.
 ENA_BUILD_VERSION=""
+# File name of the ENA installer's boot-default guard record (SPEC D.34). On
+# OL8-OL10 the ENA hook writes it into upstream's /.build-info, which
+# build-image.sh copies out into the VM directory next to the VMDK after
+# provisioning (and deletes from the image); Phase 6 prints it ([OLAWS-ENA03]).
+ENA_BOOT_DEFAULT_RECORD_NAME="ol-aws-ena-boot-default.txt"
 # SSM Agent install (default ON -> the AMI ships an enabled, AWS-compliant Amazon
 # SSM Agent; --skip-ssm-agent turns it OFF). Wired for OL6-OL10. The pinned/latest
 # version per OL lives in install-ssm-agent.sh (SSM_AGENT_VERSION_OL<major>).
@@ -2881,9 +2886,10 @@ OLAWS_OL6_CLOUD_USER_BODY
   # a pure, unmodified OL AMI -- the two distinct build purposes.
   #
   # The hook writes our install-ena-driver.sh verbatim into the guest and runs
-  # it during provisioning. It is injected for OL6/OL7 only: OL8+ keep their
-  # current in-distro ENA driver in the AMI (the standalone install-ena-driver.sh
-  # can still build OL8 on demand, but the pipeline does not). The installer
+  # it during provisioning. It is injected on every major unless
+  # --skip-ena-driver (OL5 via the host-supply model; OL6-OL10 in-guest). On
+  # OL8-OL10 the invocation also names the boot-default guard's record file in
+  # upstream's /.build-info (SPEC D.34; printed by Phase 6). The installer
   # detects the installed UEK kernel from /lib/modules (provisioning runs under a
   # libguestfs appliance, so `uname -r` is the appliance kernel), and builds via
   # DKMS against that kernel. The embedded heredoc is single-quoted, so the
@@ -2920,6 +2926,11 @@ OLAWS_OL6_CLOUD_USER_BODY
       # would carry the user pin while the guest built the installer pin.
       if [[ "${ENA_USER_PIN}" -eq 1 || ( -z "$(_ena_pin_for_major "${OL_MAJOR_VERSION}")" && -n "${ENA_BUILD_VERSION}" ) ]]; then
         _ena_hook_invoke="ENA_DRIVER_VERSION=${ENA_BUILD_VERSION} /usr/local/sbin/ol-aws-install-ena-driver.sh"
+      fi
+      # OL8-OL10: the boot-default guard's record goes into upstream's
+      # /.build-info (copied out to the VM dir; printed by Phase 6 -- D.34).
+      if [[ "${OL_MAJOR_VERSION}" -ge 8 ]]; then
+        _ena_hook_invoke="ENA_BOOT_DEFAULT_RECORD=/.build-info/${ENA_BOOT_DEFAULT_RECORD_NAME} ${_ena_hook_invoke}"
       fi
       {
         printf '\n# >>> [ol-aws-ami-builder PATCH ena-driver-build] >>>\n'
@@ -4730,6 +4741,16 @@ nitro_assurance_tiers() {
 # Trainium/Inferentia ARE x86-64 hosts (Trn1/Trn2/Trn3 Intel, Inf2 AMD) and
 # may appear. Previews (e.g. M9i) are listed only once generally available
 # and present in the AWS Nitro list. Representative, not exhaustive.
+# ena_boot_default_record <vm_dir>
+# Print the ENA installer's boot-default guard record (SPEC D.34) that
+# upstream's build-image.sh copied out of /.build-info into the VM directory;
+# rc 1 (and no output) when there is no non-empty record.
+ena_boot_default_record() {
+  local f="$1/${ENA_BOOT_DEFAULT_RECORD_NAME}"
+  [[ -s "${f}" ]] || return 1
+  cat "${f}"
+}
+
 nitro_family_examples() {
   case "$1" in
     v2) echo "e.g. M5 C5 R5 T3" ;;
@@ -5821,6 +5842,19 @@ phase6_nitro_readiness_check() {
     # carries no modinfo version field (true for OL7/OL8 in-tree ENA).
     log_info "  ENA Driver (Kernel in-box) - ${inbox_disp}"
     log_info "  ENA Driver (Self-Build)    - ${self_disp}"
+    # D.34: the in-guest boot-default guard's record (the only view of it on a
+    # successful build -- virt-customize swallows guest output). OL8-OL10.
+    if [[ "${OL_MAJOR_VERSION}" -ge 8 && "${ENA_DRIVER_BUILD}" -eq 1 ]]; then
+      local bd_rec bd_line
+      if bd_rec="$(ena_boot_default_record "$(dirname "${img}")")"; then
+        log_info "  [OLAWS-ENA03] ENA boot-default guard (in-guest record from the package-install step):"
+        while IFS= read -r bd_line; do
+          log_info "    ${bd_line}"
+        done <<< "${bd_rec}"
+      else
+        log_info "  [OLAWS-ENA03] ENA boot-default guard: no record in $(dirname "${img}") (guard inactive)"
+      fi
+    fi
     log_info "  --- Nitro instance assurance (advisory) ---"
     log_info "    signal : ${signal}"
     local gen tier

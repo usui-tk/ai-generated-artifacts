@@ -665,6 +665,10 @@ sudo usermod -aG kvm,libvirt $USER
 
 → Fixed in the 2026-12-06 release (see CHANGELOG and SPEC D.33). The guest's provisioning runs under the libguestfs appliance, which boots the **build host's** newest kernel. On an up-to-date host of the same major as the target (first seen building OL10.3 on an OL10.3 EC2 host), the guest can hold a RHCK build identical to that kernel — the ENA hook's `dkms` pulls the latest RHCK in through its `kernel-devel-matched` dependency — and dnf's running-kernel protection then refused upstream's removal of the RHCK when the image is configured for UEK. The wrapper now patches upstream's package-removal function (OL8–OL10) to skip that protection during the build only; the protection in the shipped AMI is unchanged. If you run an older copy of this project: build on a host of a different major (e.g. an OL9 or Fedora host for an OL10 target), or update to the current version.
 
+### Phase 5: `Package kernel-uek-core is not installed` (after `--- Removing kernel modules and linux firmware ---`)
+
+→ Fixed in the 2026-12-06 release (see CHANGELOG and SPEC D.34). First seen building OL9.9: the ENA hook's `dkms` pulls the latest RHCK into the guest (through its `kernel-devel-matched` dependency), that RHCK became the boot default, and upstream — which takes its target kernel from the boot default (`--- Target kernel: 5.14.0-… ---` in the log) — then removed every UEK. The ENA installer now restores the boot default after its package installs (OL8–OL10) and stops the build if it cannot; Phase 6 prints its record as `[OLAWS-ENA03]`. If you run an older copy of this project, update to the current version (`--skip-ena-driver` also avoids it, but produces an AMI without the self-built ENA driver).
+
 ### Phase 8: `ClientError: Unsupported kernel version`
 
 → AWS VM Import does not recognize the OL10 kernel. This is the typical failure with `import-image`, but **should not occur** with this script since it uses `import-snapshot`. If it does occur, file a support request asking AWS to extend OL10 support.

@@ -20,6 +20,66 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Fixed (2026-12-06 — first OL9.9 real build: "Package kernel-uek-core is not installed"; SPEC D.34)
+- **OL8-OL10: the ENA hook no longer leaves the boot default moved.** The
+  first OL9.9 build (on the OL10.3 EC2 host that had just built OL10.3) died
+  in Phase 5 at the end of upstream's kernel configuration with "Package
+  kernel-uek-core is not installed". Cause, from the build log, upstream's
+  code at the pinned commit and a hermetic reproduction with Oracle's real
+  packages: the ENA hook's `dkms` (`Requires: (kernel-devel-matched if
+  kernel-core)`) pulled the repos' latest RHCK `5.14.0-741.29.1.el9_9`
+  (newer than the 9.9 ISO's `741.20.1`) into the guest; that RHCK's
+  `kernel-install add` made it the BLS default; upstream's
+  `distr::kernel_config` takes its target from `grubby --default-kernel`, so
+  it logged "Target kernel: 5.14.0-741.29.1", removed every RHCK as the UEK
+  build requires, then removed every UEK as "not the target", and failed. A
+  different class from D.33: there a removal was refused; here the removals
+  went through and took the selected kernel with them.
+- **Fix (user-approved plan 1): a boot-default guard in
+  `install-ena-driver.sh`** (OL8-OL10; inactive on OL5-OL7, in the container
+  compile-test and without `grubby` / a default entry). The default is
+  captured right after target-kernel detection, before any package
+  transaction, and re-asserted with `grubby --set-default` after the last one
+  (after the initramfs regeneration). When the installer itself retargeted to
+  a newer UEK (pruned headers) and the captured default was the original
+  target, the expected default follows the retarget. If the default cannot be
+  restored, the installer dies, before upstream could delete the selected
+  kernel. Every line names the default and `DEFAULTKERNEL`.
+- **The guard is visible on successful builds.** virt-customize swallows guest
+  output unless provisioning fails, so the wrapper now passes
+  `ENA_BOOT_DEFAULT_RECORD=/.build-info/ol-aws-ena-boot-default.txt` to the
+  installer on OL8-OL10. Upstream's `build-image.sh` copies `/.build-info` out
+  into the VM directory next to the VMDK (and deletes it from the image), and
+  Phase 6 prints the record under the new logic code `[OLAWS-ENA03]` ("no
+  record" = the guard was inactive). Nothing of the guard ships in the AMI.
+- **Reproduction finding / open question.** In the reproduction, the hook's
+  exact package operations keep the UEK default while `DEFAULTKERNEL` is
+  `kernel-uek-core` (the kickstart's setting), and move it to the RHCK only
+  with `DEFAULTKERNEL=kernel-core`, which reproduces the real build exactly.
+  Why the OL9.9 guest had `kernel-core` there (the OL10.3 build kept the UEK
+  default) is not established. The guard's record logs `DEFAULTKERNEL` on
+  every OL8-OL10 build to collect the evidence. Also unconfirmed: whether
+  shipped OL9 AMIs carry `DEFAULTKERNEL=kernel-core`.
+- **Plan 2 not adopted** (user decision): pinning `kernel-devel-matched` to
+  the installed RHCK would stop the new RHCK from being installed at all. The
+  AMI is the same either way (upstream removes every RHCK in UEK mode). The
+  cost of not adopting it: the extra RHCK is still installed and removed on
+  most builds, and the D.33 patch stays load-bearing on same-major hosts.
+- Comment truthfulness: the ENA hook's injection comment still said "injected
+  for OL6/OL7 only"; it is injected on every major unless `--skip-ena-driver`.
+- Tests: new tier `t026_bootdefault.sh` (40 asserts; behaviour on the
+  extracted guard functions with a mock `grubby`, plus wiring pins;
+  negative-controlled with seven mutations, each failing only its own pins).
+  B-T1 parse 54 -> 55 and B-T2 ShellCheck 49 -> 50 (the new script). Suite
+  baseline 879 -> **921** across **26 tiers**; optional-tool figures
+  re-measured (920/1 without `ksvalidator`, 918/1 without `modinfo`).
+  Housekeeping: the TESTING.md ledger rows of B-T1 / B-T2 still said "47" /
+  "42" (measured 54 / 49 before this change); corrected to the measured 55 / 50.
+- Docs: SPEC D.34 (record, reproduction table, open question), the ENA
+  self-build bullet, the Phase-6 note and the E.4 row `OLAWS-ENA03`. README
+  (both languages) section 11 gains the troubleshooting entry, and TESTING.md
+  gains the OL9.9 real-build failure note and the `t026` ledger row.
+
 ### Changed (2026-12-06 — Nitro v2/v3 with an ENA driver below 1.2.0 is NOT-ASSURED; evidence-based adjudication of the 0023 open question)
 - **Question.** The AWS Nitro instance requirements list ENA Linux drivers
   earlier than `1.2.0` as unsupported, with ENI attachment failures, on "all

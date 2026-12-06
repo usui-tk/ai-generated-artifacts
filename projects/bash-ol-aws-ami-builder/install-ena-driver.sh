@@ -130,6 +130,19 @@ EL5UEK_SHIMS=""
 # Production never reads this beyond the default; it is consulted only inside the
 # ENA_BUILDTEST branches.
 INSECURE_TLS="${INSECURE_TLS:-0}"
+# ENA_BOOT_DEFAULT_RECORD: optional file that the boot-default guard (below)
+# also writes its lines to. The AMI pipeline (OL8-OL10) points it into
+# upstream's /.build-info, which build-image.sh copies out to the host VM
+# directory after provisioning and then deletes from the image -- the only
+# channel that survives a SUCCESSFUL build, whose guest output virt-customize
+# swallows; Phase 6 prints it ([OLAWS-ENA03]). Empty (default; standalone use)
+# = log lines only, nothing written.
+ENA_BOOT_DEFAULT_RECORD="${ENA_BOOT_DEFAULT_RECORD:-}"
+# /etc/sysconfig/kernel, overridable for the t026 fixtures only (DEFAULTKERNEL
+# is read for the diagnostic lines; the guard never writes it).
+BOOT_DEFAULT_SYSCONFIG="${BOOT_DEFAULT_SYSCONFIG:-/etc/sysconfig/kernel}"
+BOOT_DEFAULT_BEFORE=""
+BOOT_DEFAULT_KVER0=""
 
 # Execution-environment segment, computed once from the switch and injected by
 # every [ena-driver] emitter below, so output is tagged by environment WITHOUT
@@ -327,6 +340,85 @@ highest_modules_dir() {
     fi
   done
   printf '%s' "${best}"
+}
+
+# ---- boot-default guard (OL8-OL10; SPEC D.34) --------------------------------
+# The package transactions below can install a KERNEL: on OL8+ the EPEL dkms
+# carries "Requires: (kernel-devel-matched if kernel-core)", so on a guest that
+# still holds the ISO's RHCK it drags in the repos' latest RHCK kernel-core
+# whenever that is newer than the ISO's -- the normal state some time after an
+# ISO release. That kernel's posttrans `kernel-install add` makes it the BLS
+# default when /etc/sysconfig/kernel says DEFAULTKERNEL=kernel-core (grub2's
+# 20-grub.install + 95-set-boot-entry.install; reproduced with Oracle's real
+# packages). Upstream's distr::kernel_config takes its target kernel from
+# `grubby --default-kernel` (it asserts the default IS the kickstart-selected
+# kernel), so a moved default made it keep the RHCK and remove every UEK -- the
+# 2026-12-06 OL9.9 failure "Package kernel-uek-core is not installed".
+# The installer therefore leaves the boot default where it found it: captured
+# right after target-kernel detection, re-asserted after the last package
+# transaction, and FAIL-CLOSED when it cannot be restored (stopping here beats
+# upstream deleting the selected kernel). If the installer itself retargets to
+# a newer UEK (ensure_kernel_devel's pruned-headers path) and the captured
+# default was the original target, the expected default follows the retarget.
+# OL8-OL10 only (dnf + BLS + grubby; upstream's kernel_config is grubby-based
+# there); inactive in the container compile-test and when grubby or a default
+# entry is missing. Each line also goes to ENA_BOOT_DEFAULT_RECORD when set.
+_bd_emit() {
+  log "[boot-default] $*"
+  if [[ -n "${ENA_BOOT_DEFAULT_RECORD}" ]]; then
+    { mkdir -p "$(dirname "${ENA_BOOT_DEFAULT_RECORD}")" \
+        && printf '%s\n' "$*" >> "${ENA_BOOT_DEFAULT_RECORD}"; } 2>/dev/null || true
+  fi
+}
+
+# Current BLS default kernel path (/boot/vmlinuz-<kver>), "" when undeterminable.
+boot_default_kernel() {
+  command -v grubby >/dev/null 2>&1 || return 0
+  grubby --default-kernel 2>/dev/null | head -1 || true
+}
+
+# DEFAULTKERNEL from /etc/sysconfig/kernel (diagnostic only), "" when absent.
+boot_default_type() {
+  sed -n 's/^DEFAULTKERNEL=//p' "${BOOT_DEFAULT_SYSCONFIG}" 2>/dev/null | head -1 || true
+}
+
+boot_default_capture() {
+  BOOT_DEFAULT_BEFORE=""
+  BOOT_DEFAULT_KVER0="${kver}"
+  case "${osmajor}" in 8|9|10) ;; *) return 0 ;; esac
+  [[ "${ENA_BUILDTEST}" == "1" ]] && return 0
+  if [[ -n "${ENA_BOOT_DEFAULT_RECORD}" ]]; then
+    { mkdir -p "$(dirname "${ENA_BOOT_DEFAULT_RECORD}")" \
+        && : > "${ENA_BOOT_DEFAULT_RECORD}"; } 2>/dev/null || true
+  fi
+  BOOT_DEFAULT_BEFORE="$(boot_default_kernel)"
+  if [[ -z "${BOOT_DEFAULT_BEFORE}" ]]; then
+    _bd_emit "inactive: no grubby or no default boot entry (ENA target ${kver}; DEFAULTKERNEL=$(boot_default_type))"
+    return 0
+  fi
+  _bd_emit "before: ${BOOT_DEFAULT_BEFORE} (ENA target ${kver}; DEFAULTKERNEL=$(boot_default_type))"
+}
+
+boot_default_restore() {
+  [[ -n "${BOOT_DEFAULT_BEFORE}" ]] || return 0
+  local want="${BOOT_DEFAULT_BEFORE}" now
+  if [[ "${kver}" != "${BOOT_DEFAULT_KVER0}" \
+        && "${BOOT_DEFAULT_BEFORE}" == "/boot/vmlinuz-${BOOT_DEFAULT_KVER0}" ]]; then
+    want="/boot/vmlinuz-${kver}"
+  fi
+  now="$(boot_default_kernel)"
+  if [[ "${now}" == "${want}" ]]; then
+    _bd_emit "after: ${now} -- as expected (DEFAULTKERNEL=$(boot_default_type))"
+    return 0
+  fi
+  _bd_emit "after: the package transactions moved the default to ${now:-<none>} (DEFAULTKERNEL=$(boot_default_type)); restoring ${want}"
+  grubby --set-default="${want}" >/dev/null 2>&1 || true
+  now="$(boot_default_kernel)"
+  if [[ "${now}" != "${want}" ]]; then
+    _bd_emit "FAILED: the default is ${now:-<none>}, expected ${want}"
+    die "boot default kernel could not be restored to ${want} (now ${now:-<none>}): upstream's kernel_config takes its target kernel from the boot default and would remove the selected kernel (SPEC D.34)"
+  fi
+  _bd_emit "restored: ${now}"
 }
 
 # ---- detect Oracle Linux major version -------------------------------------
@@ -756,6 +848,9 @@ if [[ -n "${existing_ko}" ]]; then
     exit 0
   fi
 fi
+
+# ---- boot-default guard: capture (before ANY package transaction) ----------
+boot_default_capture
 
 # ---- kernel devel package (UEK vs RHCK) ------------------------------------
 develpkg="kernel-uek-devel-${kver}"
@@ -1280,6 +1375,9 @@ elif command -v mkinitrd >/dev/null 2>&1; then
 else
   log "WARNING: no dracut/mkinitrd found; initramfs not regenerated"
 fi
+
+# ---- boot-default guard: re-assert (after the LAST package transaction) -----
+boot_default_restore
 
 # ---- verify -----------------------------------------------------------------
 # Trust the installed MODULE VERSION, not the dkms exit code (EL6 dkms returns 0

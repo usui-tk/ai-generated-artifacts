@@ -547,6 +547,13 @@ only; the wrapper performs no remediation. The inspection tools
 `lsinitrd`) are the same family already required for the upstream
 `virt-sparsify` step.
 
+On OL8-OL10 builds with the ENA self-build, Phase 6 also prints the ENA
+installer's **boot-default guard record** (`[OLAWS-ENA03]`; D.34): the lines the
+in-guest installer wrote to `/.build-info/ol-aws-ena-boot-default.txt`, which
+upstream's `build-image.sh` copied out into the VM directory next to the VMDK.
+It is the only view of the guard on a successful build (virt-customize swallows
+guest output); "no record" means the guard was inactive. Informational only.
+
 After the four boot checks, Phase 6 also prints an **advisory Nitro instance
 assurance report**: it classifies each Nitro generation (**v2–v7**) as
 `ASSURED`, `SUPPORTED` (works, ENAv2 mode), `DEGRADED`, or `NOT-ASSURED` and
@@ -771,6 +778,20 @@ ENA `1.1.2`, below the ENAv3 floor — see the assurance report above). It:
   `-devel`, and if the headers are still absent installs the **latest**
   `kernel-uek` + matching `-devel` and **retargets** to it (a guaranteed
   buildable pair).
+- **Leaves the boot default where it found it (OL8-OL10; D.34).** Its
+  package transactions can install a kernel: `dkms` from EPEL drags the
+  repos' latest RHCK in through `(kernel-devel-matched if kernel-core)`, and
+  that RHCK's `kernel-install` can move the BLS default to itself — which
+  upstream's `distr::kernel_config` then takes as its target kernel. The
+  installer captures `grubby --default-kernel` right after target-kernel
+  detection (before any package transaction) and re-asserts it after the last
+  one (after the initramfs regeneration); when it retargeted to a newer UEK
+  itself and the captured default was the original target, the expected
+  default follows the retarget. If the default cannot be restored it dies
+  (fail-closed). Each line names the default and `DEFAULTKERNEL`; with
+  `ENA_BOOT_DEFAULT_RECORD` set (the AMI pipeline, OL8-OL10) the lines also go
+  to that file, which Phase 6 prints. Inactive on OL5-OL7, in the container
+  compile-test, and without `grubby` / a default entry.
 - **UEK detection (cross-kernel build, OL6/OL8).** The amzn-drivers Makefile
   derives `IS_UEK` and `ENA_KERNEL_SUBVERSION_*` from `uname -r` (the *running*
   kernel), and those gate the UEK-backport guards in `kcompat.h`. Under the
@@ -4299,6 +4320,7 @@ the line is specific to one generation (e.g. `[OLAWS-USR01/OL6]`).
 | `OLAWS-NVM01` | Nitro initramfs-drivers hook injected (presence-aware add_drivers; ena deferred to the ENA hook when not in-box — D.28) |
 | `OLAWS-ENA01` | in-guest ENA driver self-build hook injected |
 | `OLAWS-ENA02` | ENA self-build target resolved for the AMI identity + guest hook (installer pin, or host-resolved amzn-drivers latest / concrete fallback pin on OL8-10) |
+| `OLAWS-ENA03` | Phase 6 prints the in-guest ENA installer's boot-default guard record (OL8-10; D.34) |
 | `OLAWS-CON01` | serial-console (`ttyS0`) hook injected (GRUB2 / OL7+) |
 | `OLAWS-USR01` | OL6 cloud-init default-user alignment hook injected (→ `ec2-user`) |
 | `OLAWS-IMD01` | AMI IMDS support mode chosen at `register-image` |
@@ -4939,3 +4961,107 @@ re-apply is byte-identical; drifted, duplicated or missing anchors return
 rc 2 without touching the file; the call site is gated on
 `OL_MAJOR_VERSION >= 8`) and the variant classes (10 rows, including the
 `ol1`-is-not-OL10 prefix boundary). `t007`'s marker census is 15.
+
+## D.34 OL8-OL10: the ENA hook moved the boot default, and upstream removed every UEK — "Package kernel-uek-core is not installed"
+
+**Symptom (2026-12-06, first OL9.9 real build).** The same OL10.3 EC2
+`r8i.xlarge` host had just built and registered OL10.3 with D.33 in place.
+The OL9.9 build then died at the end of upstream's kernel configuration:
+
+```
+--- Configure kernel: UEK ---
+--- Target kernel: 5.14.0-741.29.1.el9_9.x86_64 ---
+(both RHCK kernel-core builds removed, then both UEK kernel-uek-core builds)
+--- Removing kernel modules and linux firmware ---
+Error:
+Package kernel-uek-core is not installed.
+virt-customize: error: /bin/bash /tmp/provision.d/provision.sh: command exited with an error
+```
+
+Unlike D.33 (a removal refused), every removal went through and took the
+selected kernel with it.
+
+**Root cause (build log + upstream code at the build's pinned commit +
+reproduction).**
+
+1. *The kickstart selects UEK.* `ol9-ks.cfg` sets
+   `DEFAULTKERNEL=kernel-uek-core` and installs the latest UEK
+   (`6.12.0-208.112.5.4.el9uek`) next to the media UEK (`.2`) and the media
+   RHCK (`5.14.0-741.20.1.el9_9`).
+2. *The ENA hook installs a RHCK.* `dkms` from the developer EPEL carries
+   `Requires: (kernel-devel-matched if kernel-core)`; the guest held the
+   media RHCK, so dnf installed the latest `kernel-devel-matched` and with it
+   `kernel-core-5.14.0-741.29.1.el9_9`, released after the 9.9 ISO (the
+   dependency of D.33 point 2).
+3. *That RHCK became the BLS default.* Its posttrans `kernel-install add`
+   runs grub2's `20-grub.install`, which sets `tmp_saved_entry` only when
+   `UPDATEDEFAULT=yes` and `DEFAULTKERNEL` equals the installing package's
+   name; `95-set-boot-entry.install` promotes it to `saved_entry`. The log
+   shows the outcome: the target was a kernel that existed only after step 2.
+4. *Upstream trusts the boot default.* `distr::kernel_config` takes
+   `target_kernel=$(grubby --default-kernel)` (its comment: "Assume that we
+   already run the latest selected kernel (Asserted in the kickstart file)"),
+   then, for `KERNEL=uek`, runs `common::remove_kernels kernel` (every RHCK)
+   and `common::remove_kernels kernel-uek "${target_kernel}"` — an
+   `rpm -qa ... | grep -v <target>` that matches every UEK when the target is
+   a RHCK — and its `dnf mark install kernel-uek-core` then fails.
+
+**Reproduction (hermetic; Oracle's real packages, gpgcheck on).** An OL9
+root with `grub2-common`, `grub2-tools-minimal`, `grubby`, `systemd-udev` and
+the real kernel packages, its rpmdb at the guest's own path (so `rpm -qf` in
+the plugins resolves owners); only dracut's initramfs step is stubbed (a tiny
+valid cpio):
+
+| sequence | `DEFAULTKERNEL` when the RHCK lands | default afterwards |
+|---|---|---|
+| media RHCK + UEK `.2`; kickstart sed + UEK `.4` | — | UEK `.4` |
+| the hook's real operations (prerequisites, `kernel-uek-devel`, `dkms` → RHCK `741.29.1`) | `kernel-uek-core` | **UEK `.4` (not moved)** |
+| the same, `DEFAULTKERNEL` set to `kernel-core` before `dkms` | `kernel-core` | **RHCK `741.29.1` — the real-build state** |
+
+grubby's index-0 fallback (no or a stale `saved_entry`) explains neither
+build: it orders OL9 entries UEK-first (`rpm-sort -c rpmnvrcmp | tac`) and
+OL10 entries RHCK-first (`sort -Vr`), the opposite of what the two builds
+showed — the RHCK was explicitly the saved default.
+
+**Open question.** Why `DEFAULTKERNEL` was `kernel-core` in the OL9.9 guest
+when `dkms` ran is not established: the kickstart sets `kernel-uek-core`, no
+package in the transaction writes the file, and the OL10.3 build on the same
+host kept the UEK default. The guard below logs `DEFAULTKERNEL` before and
+after on every OL8-OL10 build, so the next real builds carry the evidence.
+Also unconfirmed: whether shipped OL9 AMIs carry `DEFAULTKERNEL=kernel-core`,
+which would keep a later in-instance UEK update from becoming the default.
+
+**Fix (user-approved plan 1).** `install-ena-driver.sh` leaves the boot
+default where it found it (OL8-OL10; inactive in the container compile-test
+and when `grubby` or a default entry is missing): `boot_default_capture` right
+after target-kernel detection, before any package transaction;
+`boot_default_restore` after the initramfs regeneration, after the last one —
+`grubby --set-default` back to the captured default. If the installer itself
+retargeted to a newer UEK and the captured default was the original target,
+the expected default follows the retarget. If the default cannot be restored,
+the installer dies: stopping there beats upstream deleting the selected
+kernel. Every line names the default and `DEFAULTKERNEL`. Because
+virt-customize swallows guest output on a successful build, the wrapper passes
+`ENA_BOOT_DEFAULT_RECORD=/.build-info/ol-aws-ena-boot-default.txt` on
+OL8-OL10; upstream's `build-image.sh` copies `/.build-info` out into the VM
+directory (and deletes it from the image), and Phase 6 prints the record
+(`[OLAWS-ENA03]`). Nothing of the guard ships in the AMI.
+
+Plan 2 — pinning `kernel-devel-matched` to the installed RHCK so that no new
+kernel is installed at all — was considered and not adopted. The AMI contents
+are the same either way (upstream removes every RHCK in UEK mode); without
+it, a newer RHCK keeps being installed and removed on most builds (a
+download and an extra initramfs) and the D.33 patch stays load-bearing on
+same-major hosts.
+
+**Prevention.** `t026` (new tier) runs the installer's guard functions,
+extracted verbatim, against a mock `grubby`: unchanged → no call; moved →
+restored with exactly one `--set-default`; restore ineffective → exit 1 with
+the ERROR line; OL5-OL7 and the container compile-test inactive; no `grubby`
+→ inactive line; the installer's retarget followed; a non-target default kept;
+the record truncated at capture and absent without `ENA_BOOT_DEFAULT_RECORD`.
+Wiring pins: one capture after the idempotency exit and before the first
+package transaction; one restore after the DKMS build and the initramfs
+regeneration and before verify; the wrapper passes the record path on
+OL8-OL10 only; Phase 6 prints it. Each behaviour was negative-controlled in a
+throwaway copy (seven mutations, each failing only its own pins).
