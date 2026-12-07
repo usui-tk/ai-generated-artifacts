@@ -384,6 +384,8 @@ vi env.properties.local
 
 また、すべてのビルドで **upstream 来歴の記録**と**パッチ済み成果物の自己検証**が行われます。upstream の `oracle-linux` ツールは設計上つねに最新コミットを利用します。その補償制御として、各実行は利用した upstream HEAD を正確にログし(`[OLAWS-UPSTREAM01]`)、`${WORKSPACE}/upstream-provenance.txt`(upstream の SHA/日時/題名、適用済みパッチマーカー一覧、パッチ済み成果物それぞれの sha256)を書き出した上で、Phase 3 出口ゲート(`[OLAWS-P3GATE01]`)が実際にパッチ適用されたキックスタートとプロビジョニングスクリプトをビルドホスト上で検証します — パッチ適用異常や upstream の想定外の形状変化は、インストーラ内で数十分後に不透明に失敗する代わりに、数秒で正確な指摘(と再現用の来歴ファイル)とともに停止します。
 
+すべてのビルドは Phase 5 の最後に**ビルド証跡レポート**をコンソールログ(したがって `--log-file` にも)に出力します。内容は、upstream がビルドホストの VM ディレクトリへ取り出したゲスト内の事実です — ディレクトリ内のファイルとサイズ(`[OLAWS-EVID01]`)、既定カーネルとイメージに残った `kernel*` パッケージ(`[OLAWS-EVID02]`)、リポジトリ(`[OLAWS-EVID03]`)、OL8〜OL10 では ENA インストーラの既定ブートカーネル記録(`[OLAWS-ENA03]`)、ゲスト内ログ `builder.log` の抜粋(`[OLAWS-EVID04]`: upstream の各処理の見出し、キックスタートのカーネル関連行、このプロジェクトのフックの行)。ゲスト内の行は `[GUEST] [<ファイル>] …` としてそのまま表示されます。これにより、ビルドホストを削除した後も証跡が残ります。ラッパーキー `BUILD_EVIDENCE`(環境変数または env ファイル)を `full` にすると `builder.log` の全行を、`off` にするとレポートを出しません。既定は `summary` です。`build-image.sh` がゲスト内の処理より後で失敗した場合も、停止する前に同じレポートを出力します。
+
 ### 6.3 Phase 0 の自動診断機能
 
 Phase 0 では実行環境を自動検出し、問題があれば対応案内を出します。
@@ -670,7 +672,7 @@ sudo usermod -aG kvm,libvirt $USER
 
 ### Phase 5 で `Package kernel-uek-core is not installed`(`--- Removing kernel modules and linux firmware ---` の直後)
 
-→ 2026-12-06 の版で修正済みです(CHANGELOG と SPEC D.34 を参照)。OL9.9 のビルドで初めて発生しました。ENA フックの `dkms` が `kernel-devel-matched` への依存で最新の RHCK をゲストに取り込み、その RHCK が既定のブートカーネルになっていました。upstream は既定のブートカーネルを目標カーネルとして扱うため(ログの `--- Target kernel: 5.14.0-… ---`)、UEK をすべて削除していました。現在は ENA インストーラがパッケージ導入後に既定のブートカーネルを元に戻し(OL8〜OL10)、戻せない場合はビルドを止めます。その記録は Phase 6 で `[OLAWS-ENA03]` として表示されます。古い版を使っている場合は最新版に更新してください(`--skip-ena-driver` でも回避できますが、自前ビルドの ENA ドライバを含まない AMI になります)。
+→ 2026-12-06 の版で修正済みです(CHANGELOG と SPEC D.34 を参照)。OL9.9 のビルドで初めて発生しました。ENA フックの `dkms` が `kernel-devel-matched` への依存で最新の RHCK をゲストに取り込み、その RHCK が既定のブートカーネルになっていました。upstream は既定のブートカーネルを目標カーネルとして扱うため(ログの `--- Target kernel: 5.14.0-… ---`)、UEK をすべて削除していました。現在は ENA インストーラがパッケージ導入後に既定のブートカーネルを元に戻し(OL8〜OL10)、戻せない場合はビルドを止めます。その記録は Phase 5 の最後のビルド証跡レポートで `[OLAWS-ENA03]` として表示されます。古い版を使っている場合は最新版に更新してください(`--skip-ena-driver` でも回避できますが、自前ビルドの ENA ドライバを含まない AMI になります)。
 
 ### Phase 8 で `ClientError: Unsupported kernel version`
 

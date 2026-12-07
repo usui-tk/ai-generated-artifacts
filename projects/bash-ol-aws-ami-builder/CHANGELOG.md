@@ -20,6 +20,51 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+### Added (2026-12-07 — build evidence on the console; SPEC D.36)
+- **Why.** D.34's open question was to be answered from the rebuilds'
+  boot-default records, but the build host was destroyed first: the VM
+  directory (`builder.log`, `kernel.txt`, the record) was gone, and none of
+  it had reached the console. The in-guest evidence now goes into the
+  console log itself (and so into `--log-file`).
+- **Build evidence report (end of Phase 5, every major).** Read-only and
+  never failing the build; independent of `NITRO_PRECHECK`. It prints:
+  - the VM directory's files with sizes (`[OLAWS-EVID01]`);
+  - `kernel.txt` and the `kernel*` packages of `pkglist.csv` (`[OLAWS-EVID02]`);
+  - `repolist.txt` (`[OLAWS-EVID03]`);
+  - the ENA boot-default record on OL8-OL10 ENA builds (`[OLAWS-ENA03]`,
+    moved here from Phase 6);
+  - `builder.log` (`[OLAWS-EVID04]`).
+  In-guest lines are printed verbatim as `[GUEST] [<file>] …`.
+- **New wrapper key `BUILD_EVIDENCE`** (`summary` default | `full` | `off`;
+  an invalid value stops the run). `summary` filters `builder.log` to
+  upstream's step messages, the kickstart %post messages and kernel listing,
+  and this project's hook lines, bounded to 400 lines with a count of the
+  rest. `full` prints every line.
+- **Failure path.** When `build-image.sh` fails after the in-guest step (this
+  run's `builder.log` was copied out), the report runs before the `die`;
+  otherwise one line says why there is none.
+- **Context lines in the boot-default record (OL8-OL10, read-only).**
+  - What the capture now records: `/etc/sysconfig/kernel` with its mtime, the
+    kickstart %post log's mtime, the core kernels newest-first with install
+    times, grub2's `saved_entry`, and up to eight anaconda log lines naming
+    the file or `DEFAULTKERNEL`.
+  - Why: the next OL8-OL10 build shows who set `DEFAULTKERNEL`.
+  - The ENA hook runs when upstream sources `cloud/aws/provision.sh`. That is
+    before `common::ks_log` deletes the %post log and before
+    `distr::kernel_config`, so these files are still present.
+- Tests: new tier `t027_buildevidence.sh` (36 asserts), and `t026` adds the
+  context behaviour with mocked `rpm` / `grub2-editenv` (40 -> 57).
+  Negative-controlled with 24 mutations, each failing only its own pins.
+  B-T1 parse 55 -> 56 and B-T2 ShellCheck 50 -> 51 (the new script). Suite
+  baseline 927 -> **982** across **27 tiers**; optional-tool figures
+  re-measured (981/1 without `ksvalidator`, 979/1 without `modinfo`).
+- Docs: SPEC D.36 (new); the `BUILD_EVIDENCE` paragraph replaces the Phase-6
+  ENA03 note; the ENA guard bullet; E.4 (`OLAWS-ENA03` updated,
+  `OLAWS-EVID01`-`04` added); pointers in D.34 / D.35. README (both
+  languages) §6.2 and the §11 `kernel-uek-core` entry. TESTING.md: totals,
+  the B-T1 / B-T2 / boot-default rows, the new build-evidence row, and a
+  follow-up line on the third 2026-12-06 note.
+
 ### Fixed (2026-12-07 — first OL9.9 / OL10.3 boot-E2E: the ENA make.log copy never shipped; SPEC D.35)
 - **Boot-E2E of the OL9.9 and OL10.3 AMIs: pass.** The user launched the
   AMIs from the D.34 rebuilds (OL9.9 on `r8id.xlarge`, OL10.3 on

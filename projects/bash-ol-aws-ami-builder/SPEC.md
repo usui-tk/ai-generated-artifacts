@@ -550,13 +550,32 @@ only; the wrapper performs no remediation. The inspection tools
 `lsinitrd`) are the same family already required for the upstream
 `virt-sparsify` step.
 
-On OL8-OL10 builds with the ENA self-build, Phase 6 also prints the ENA
-installer's **boot-default guard record** (`[OLAWS-ENA03]`; D.34): the lines the
-in-guest installer wrote to `/.build-info/ol-aws-ena-boot-default.txt`, which
-upstream's `build-image.sh` copied out into the VM directory next to the VMDK.
-A successful build shows no guest output on the console, so this is the
-guard's view there (the same lines are in the VM directory's `builder.log` —
-D.35); "no record" means the guard was inactive. Informational only.
+A fourth wrapper key, `BUILD_EVIDENCE` (`summary` | `full` | `off`, any
+case, default `summary`; anything else stops the run in `load_env`; *not*
+passed through to upstream), controls the **build evidence report** printed at
+the end of Phase 5 (D.36). A successful build shows no in-guest output on the
+console, and the files upstream copies out of the guest live in the VM
+directory on the build host, which may be gone when a question comes up. The
+report therefore prints them into the console log itself (and so into
+`--log-file`), read-only and never failing the build:
+`[OLAWS-EVID01]` the VM directory and its files with sizes; `[OLAWS-EVID02]`
+`kernel.txt` (upstream's default kernel at the end of provisioning) and the
+`kernel*` packages from `pkglist.csv`; `[OLAWS-EVID03]` `repolist.txt`; on
+OL8-OL10 ENA builds the ENA installer's **boot-default guard record**
+(`[OLAWS-ENA03]`; D.34 — `before` / `after` / `restored`, plus the D.36
+`context:` lines; "no record" means the guard was inactive); and
+`[OLAWS-EVID04]` `builder.log`. In `summary` mode `builder.log` is filtered to
+upstream's step messages (`--- x ---`, `=== x ===`), the kickstart %post
+messages and kernel package listing (upstream's `common::ks_log` replays
+`/root/ks-post.log`), and every line of this project's in-guest hooks
+(`[ena-driver]`, `[ssm-agent]`, `[awscli]`, …), bounded to 400 lines with a
+count of what was left out; `full` prints every line; `off` prints one
+"skipped" line. In-guest lines appear verbatim (no escape interpretation, a
+trailing CR dropped) as `[GUEST] [<file>] <line>`. When `build-image.sh`
+fails, the report still runs if this run's `builder.log` was copied out (a
+failure after the in-guest step); otherwise one line says there is none —
+a guest-side failure already prints the guest log in the `[EXTERNAL]` lines.
+The report is independent of `NITRO_PRECHECK`.
 
 After the four boot checks, Phase 6 also prints an **advisory Nitro instance
 assurance report**: it classifies each Nitro generation (**v2–v7**) as
@@ -794,8 +813,13 @@ ENA `1.1.2`, below the ENAv3 floor — see the assurance report above). It:
   default follows the retarget. If the default cannot be restored it dies
   (fail-closed). Each line names the default and `DEFAULTKERNEL`; with
   `ENA_BOOT_DEFAULT_RECORD` set (the AMI pipeline, OL8-OL10) the lines also go
-  to that file, which Phase 6 prints. Inactive on OL5-OL7, in the container
-  compile-test, and without `grubby` / a default entry.
+  to that file, which the Phase-5 build evidence report prints (D.36). At
+  capture it also records read-only `context:` lines (D.36):
+  `/etc/sysconfig/kernel` with its mtime, the kickstart %post log's mtime, the
+  installed core kernels newest-first with install times, grub2's
+  `saved_entry`, and up to eight anaconda log lines naming the file or
+  `DEFAULTKERNEL`. Inactive on OL5-OL7, in the container compile-test; without
+  `grubby` / a default entry it logs the inactive line and the context.
 - **UEK detection (cross-kernel build, OL6/OL8).** The amzn-drivers Makefile
   derives `IS_UEK` and `ENA_KERNEL_SUBVERSION_*` from `uname -r` (the *running*
   kernel), and those gate the UEK-backport guards in `kcompat.h`. Under the
@@ -4324,7 +4348,11 @@ the line is specific to one generation (e.g. `[OLAWS-USR01/OL6]`).
 | `OLAWS-NVM01` | Nitro initramfs-drivers hook injected (presence-aware add_drivers; ena deferred to the ENA hook when not in-box — D.28) |
 | `OLAWS-ENA01` | in-guest ENA driver self-build hook injected |
 | `OLAWS-ENA02` | ENA self-build target resolved for the AMI identity + guest hook (installer pin, or host-resolved amzn-drivers latest / concrete fallback pin on OL8-10) |
-| `OLAWS-ENA03` | Phase 6 prints the in-guest ENA installer's boot-default guard record (OL8-10; D.34) |
+| `OLAWS-ENA03` | the Phase-5 build evidence report prints the in-guest ENA installer's boot-default guard record (OL8-10; D.34, D.36; Phase 6 printed it before D.36) |
+| `OLAWS-EVID01` | build evidence report (end of Phase 5; D.36): the VM directory and its files, or why there is none on a failed build |
+| `OLAWS-EVID02` | build evidence report: `kernel.txt` and the `kernel*` packages of `pkglist.csv` |
+| `OLAWS-EVID03` | build evidence report: `repolist.txt` |
+| `OLAWS-EVID04` | build evidence report: `builder.log` (filtered excerpt in `summary`, every line in `full`) |
 | `OLAWS-CON01` | serial-console (`ttyS0`) hook injected (GRUB2 / OL7+) |
 | `OLAWS-USR01` | OL6 cloud-init default-user alignment hook injected (→ `ec2-user`) |
 | `OLAWS-IMD01` | AMI IMDS support mode chosen at `register-image` |
@@ -5050,7 +5078,8 @@ successful build shows no guest output on the console, the wrapper passes
 `ENA_BOOT_DEFAULT_RECORD=/.build-info/ol-aws-ena-boot-default.txt` on
 OL8-OL10; upstream's `build-image.sh` copies `/.build-info` out into the VM
 directory (and deletes it from the image), and Phase 6 prints the record
-(`[OLAWS-ENA03]`). Nothing of the guard ships in the AMI.
+(`[OLAWS-ENA03]`; since D.36 the Phase-5 build evidence report prints it).
+Nothing of the guard ships in the AMI.
 
 Plan 2 — pinning `kernel-devel-matched` to the installed RHCK so that no new
 kernel is installed at all — was considered and not adopted. The AMI contents
@@ -5068,7 +5097,7 @@ the record truncated at capture and absent without `ENA_BOOT_DEFAULT_RECORD`.
 Wiring pins: one capture after the idempotency exit and before the first
 package transaction; one restore after the DKMS build and the initramfs
 regeneration and before verify; the wrapper passes the record path on
-OL8-OL10 only; Phase 6 prints it. Each behaviour was negative-controlled in a
+OL8-OL10 only; Phase 6 printed it (the build evidence report since D.36). Each behaviour was negative-controlled in a
 throwaway copy (seven mutations, each failing only its own pins).
 
 ## D.35 The ENA `make.log` copy "shipped in the AMI" never shipped — virt-sysprep's `logfiles` deletes `/var/log/*.log*`
@@ -5110,7 +5139,8 @@ discard it: each `--run-command` runs behind `exec >>/tmp/builder.log 2>&1`
 `tmp-files` removes it. The full in-guest output of a successful build — the
 installer's `[ena-driver]` and `[boot-default]` lines included — is in the VM
 directory's `builder.log`. The D.34 record stays: Phase 6 prints it without
-searching a long log.
+searching a long log (since D.36 the Phase-5 build evidence report does, with
+the rest of the in-guest evidence).
 
 **Fix (user-approved plan A).** `record_make_log` makes no copy; it names the
 DKMS tree's `make.log` in a `[stage]` line (log only). The `swallows`
@@ -5127,3 +5157,63 @@ copy.
 DKMS-tree path in one `[stage]` line, searches
 `/var/lib/dkms/amzn-drivers/<ver>`, and returns 0 with or without a
 `make.log`. Each pin was negative-controlled in a throwaway copy.
+
+## D.36 Build evidence on the console — the in-guest facts outlive the build host
+
+**Trigger (2026-12-07).** D.34's open question (why `DEFAULTKERNEL` was
+`kernel-core` in the first OL9.9 guest) was to be answered from the rebuilds'
+records. By then the user had destroyed the build host and the E2E
+instances: the VM directory with `builder.log`, `kernel.txt` and the D.34
+record was gone, and none of it had reached the console — only the
+`[OLAWS-ENA03]` lines, and those only when Phase 6 ran. The user asked for
+the evidence to be in the standard console log.
+
+**Survey (upstream `cb0a65d`).**
+
+1. *What the VM directory holds.* After `virt-customize`, `build-image.sh`
+   copies the guest's `/tmp/builder.log` and `/.build-info` out
+   (`virt-copy-out`). `/.build-info` holds `repolist.txt`, `pkglist.txt`,
+   `pkglist.csv` and `kernel.txt` (`common::distr_cleanup`, at the end of
+   provisioning; OL5 writes its own through `distr::write_build_info`) and,
+   on OL8-OL10, the D.34 record.
+2. *When the ENA hook runs.* The hook is appended to `cloud/aws/provision.sh`
+   at top level, so it runs when `bin/provision.sh` sources that file —
+   before `distr::provision` calls `common::ks_log`, `distr::kernel_config`
+   and `distr::configure`. At hook time the guest still holds
+   `/root/ks-post.log` (the kickstart %post output, whose kernel step runs
+   the `DEFAULTKERNEL` sed) and anaconda's logs in `/var/log/anaconda`.
+3. *Where the answer was.* `common::ks_log` replays `/root/ks-post.log` into
+   `builder.log` and deletes it, so the kickstart's kernel step, the hook's
+   `[boot-default]` lines and upstream's `--- Target kernel: x ---` were all
+   in `builder.log`. They were lost with the host.
+
+**Design (user-approved: all four parts; `summary` by default).**
+
+- *A — the build evidence report* at the end of Phase 5, independent of
+  `NITRO_PRECHECK` (`[OLAWS-EVID01-04]`; the `BUILD_EVIDENCE` paragraph among
+  the wrapper keys has the details). The `[OLAWS-ENA03]` print moved here
+  from Phase 6.
+- *B — context in the D.34 record* (OL8-OL10, read-only): the capture adds
+  `context:` lines — `/etc/sysconfig/kernel` with its mtime, the kickstart
+  %post log's mtime, the installed core kernels newest-first with install
+  times, grub2's `saved_entry`, and up to eight anaconda log lines naming
+  the file or `DEFAULTKERNEL` (each cut at 220 characters). They are logged
+  on the inactive path too.
+- *C — `BUILD_EVIDENCE`* (`summary` | `full` | `off`). `summary` filters
+  `builder.log` and stops at 400 lines; `full` prints every line.
+- *D — the failure path.* Before either Phase-5 `die`, the report runs if
+  this run's `builder.log` (newer than the generated env file) was copied
+  out; otherwise one line says why there is none.
+
+**What the next OL8-OL10 build answers.** If `/etc/sysconfig/kernel` is newer
+than the %post log, something rewrote `DEFAULTKERNEL` after the kickstart's
+sed. The install times show which kernel packages arrived when. The anaconda
+lines show whether anaconda itself wrote the file. `saved_entry` pins the
+BLS default at hook time.
+
+**Tests.** New tier `t027` (36 asserts): the knob, the report on fixture VM
+directories (the summary and its filter, verbatim lines, the bound, `full`,
+`off`, absent inputs, the OL5 `pkglist.csv` form, the ENA03 gating), the
+failure path, and the wiring. `t026` gains the context lines, with mocked
+`rpm` and `grub2-editenv` (40 -> 57). All of these were negative-controlled
+with 24 mutations, each failing only its own pins.

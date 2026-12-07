@@ -17,8 +17,14 @@
 #     followed / a non-target default (standalone) is kept / the record file.
 # (b) WIRING: capture sits after the idempotency exit and before the first
 #     package transaction; restore after the last one (initramfs) and before
-#     verify; the wrapper passes the record path on OL8-OL10 only; Phase 6
-#     prints the record ([OLAWS-ENA03]).
+#     verify; the wrapper passes the record path on OL8-OL10 only; the
+#     Phase-5 build evidence report prints the record ([OLAWS-ENA03]) and
+#     Phase 6 no longer does (SPEC D.36).
+# (c) CONTEXT (SPEC D.36): the read-only "context:" lines the capture adds to
+#     the record -- /etc/sysconfig/kernel and its mtime, the kickstart %post
+#     log's mtime, the core kernels newest-first, grub2's saved_entry and
+#     anaconda's matching log lines (bounded) -- with mocked rpm and
+#     grub2-editenv, on the active and the inactive path; inputs untouched.
 #==============================================================================
 set -uo pipefail
 
@@ -42,17 +48,45 @@ RHCK0="5.14.0-741.20.1.el9_9.x86_64"
 fns="${work}/fns.sh"
 {
   sed -n '/^_env_tag()/p; /^log()/p' "${INST}"
-  for f in die _bd_emit boot_default_kernel boot_default_type boot_default_capture boot_default_restore; do
+  for f in die _bd_emit boot_default_kernel boot_default_type boot_default_capture _bd_mtime boot_default_context boot_default_restore; do
     sed -n "/^${f}() {/,/^}/p" "${INST}"
   done
 } > "${fns}"
-for f in _bd_emit boot_default_kernel boot_default_type boot_default_capture boot_default_restore; do
+for f in _bd_emit boot_default_kernel boot_default_type boot_default_capture _bd_mtime boot_default_context boot_default_restore; do
   if grep -q "^${f}() {" "${fns}"; then
     t_pass "extract: ${f}() found in install-ena-driver.sh"
   else
     t_fail "extract: ${f}() found in install-ena-driver.sh"
   fi
 done
+
+# Context fixtures (SPEC D.36), all times in UTC: the kickstart %post log
+# (01:00:00), /etc/sysconfig/kernel (touched later, 01:02:03), an anaconda log
+# with one matching line. ctx_mocks: rpm -qa --last (newest first; a header
+# package and a kernel-uek-devel that the filter must drop) and
+# grub2-editenv list.
+export TZ=UTC
+ctx_fixture() {
+  local d="$1"
+  printf 'kickstart post\n' > "${d}/ks-post.log"
+  touch -d '2026-12-06 01:00:00' "${d}/ks-post.log"
+  touch -d '2026-12-06 01:02:03' "${d}/sysconfig"
+  mkdir -p "${d}/anaconda"
+  printf 'INFO program: Running... sed -i s/^DEFAULTKERNEL=.*/ /etc/sysconfig/kernel\nINFO program: unrelated\n' > "${d}/anaconda/program.log"
+}
+ctx_mocks() {
+  # Mocks: invoked by the extracted guard functions, not directly here.
+  # shellcheck disable=SC2329
+  rpm() {
+    printf '%s\n' \
+      "kernel-uek-core-${UEK4%.x86_64}.x86_64     Sat 06 Dec 2026 01:01:00 AM UTC" \
+      "kernel-headers-5.14.0-741.29.1.el9_9.x86_64  Sat 06 Dec 2026 01:00:30 AM UTC" \
+      "kernel-uek-devel-${UEK4%.x86_64}.x86_64    Sat 06 Dec 2026 01:00:20 AM UTC" \
+      "kernel-core-${RHCK0%.x86_64}.x86_64     Sat 06 Dec 2026 00:50:00 AM UTC"
+  }
+  # shellcheck disable=SC2329
+  grub2-editenv() { printf 'saved_entry=abc123-%s\nboot_success=1\n' "${UEK4}"; }
+}
 
 # run_case <name> <osmajor> <buildtest> <default-before> <default-after-txn>
 #          <kver-before> <kver-after> <DEFAULTKERNEL> <stuck 0|1> <record 0|1>
@@ -65,9 +99,11 @@ run_case() {
   : > "${cd}/calls"
   printf 'UPDATEDEFAULT=yes\nDEFAULTKERNEL=%s\n' "${dk}" > "${cd}/sysconfig"
   printf 'stale line from a previous run\n' > "${cd}/bi/rec.txt"
+  ctx_fixture "${cd}"
   (
     # shellcheck source=/dev/null
     . "${fns}"
+    ctx_mocks
     # Mock: invoked by the extracted guard functions, not directly here.
     # shellcheck disable=SC2329
     grubby() {
@@ -81,6 +117,7 @@ run_case() {
     }
     osmajor="${om}"; ENA_BUILDTEST="${bt}"; kver="${k0}"
     BOOT_DEFAULT_SYSCONFIG="${cd}/sysconfig"
+    BOOT_DEFAULT_KSPOST="${cd}/ks-post.log"; BOOT_DEFAULT_ANACONDA_DIR="${cd}/anaconda"
     BOOT_DEFAULT_BEFORE=""; BOOT_DEFAULT_KVER0=""
     if [[ "${rec}" == "1" ]]; then ENA_BOOT_DEFAULT_RECORD="${cd}/bi/rec.txt"; else ENA_BOOT_DEFAULT_RECORD=""; fi
     boot_default_capture
@@ -104,7 +141,7 @@ assert_eq "0" "$(rc same)" "unchanged: rc 0"
 assert_match "$(out same)" "\[ena-driver\] \[boot-default\] before: /boot/vmlinuz-${UEK4} \(ENA target ${UEK4}; DEFAULTKERNEL=kernel-uek-core\)" "unchanged: before line names the default, the ENA target and DEFAULTKERNEL"
 assert_match "$(out same)" "after: /boot/vmlinuz-${UEK4} -- as expected" "unchanged: after line says as expected"
 assert_eq "" "$(calls same)" "unchanged: grubby --set-default never called"
-assert_eq "2" "$(rec same | wc -l | tr -d ' ')" "unchanged: record holds exactly before+after (a stale record is truncated at capture)"
+assert_eq "2" "$(rec same | grep -c -v '^context: ')" "unchanged: besides the context lines, the record holds exactly before+after (a stale record is truncated at capture)"
 
 # 2. the OL9.9 case: DEFAULTKERNEL=kernel-core, the dkms RHCK took the default
 run_case moved 9 0 "/boot/vmlinuz-${UEK4}" "/boot/vmlinuz-${RHCK}" "${UEK4}" "${UEK4}" kernel-core 0 1
@@ -113,7 +150,7 @@ assert_match "$(out moved)" "moved the default to /boot/vmlinuz-${RHCK} \(DEFAUL
 assert_match "$(out moved)" "restored: /boot/vmlinuz-${UEK4}" "moved: restored line"
 assert_eq "/boot/vmlinuz-${UEK4}" "$(final moved)" "moved: the default is back on the target UEK"
 assert_eq "/boot/vmlinuz-${UEK4}" "$(calls moved)" "moved: exactly one grubby --set-default, to the captured default"
-assert_match "$(rec moved)" "restoring /boot/vmlinuz-${UEK4}" "moved: the record carries the restore (Phase 6 shows it on a successful build)"
+assert_match "$(rec moved)" "restoring /boot/vmlinuz-${UEK4}" "moved: the record carries the restore (the build evidence report shows it on a successful build)"
 
 # 3. fail-closed: grubby cannot restore -> die before upstream deletes kernels
 run_case stuck 9 0 "/boot/vmlinuz-${UEK4}" "/boot/vmlinuz-${RHCK}" "${UEK4}" "${UEK4}" kernel-core 1 1
@@ -141,7 +178,7 @@ fi
 
 # 6. no grubby on PATH: inactive, says so, never fails
 nogb="${work}/nogrubby"; mkdir -p "${nogb}/bin" "${nogb}/bi"
-for t in sed head mkdir dirname cat; do ln -s "$(command -v "${t}")" "${nogb}/bin/${t}"; done
+for t in sed head mkdir dirname cat grep tr date; do ln -s "$(command -v "${t}")" "${nogb}/bin/${t}"; done
 printf 'DEFAULTKERNEL=kernel-uek-core\n' > "${nogb}/sysconfig"
 (
   # shellcheck source=/dev/null
@@ -152,6 +189,7 @@ printf 'DEFAULTKERNEL=kernel-uek-core\n' > "${nogb}/sysconfig"
   {
     osmajor=10; ENA_BUILDTEST=0; kver="${UEK4}"
     BOOT_DEFAULT_SYSCONFIG="${nogb}/sysconfig"; ENA_BOOT_DEFAULT_RECORD="${nogb}/bi/rec.txt"
+    BOOT_DEFAULT_KSPOST="${nogb}/ks-post.log"; BOOT_DEFAULT_ANACONDA_DIR="${nogb}/anaconda"
     BOOT_DEFAULT_BEFORE=""; BOOT_DEFAULT_KVER0=""
   }
   boot_default_capture
@@ -160,6 +198,14 @@ printf 'DEFAULTKERNEL=kernel-uek-core\n' > "${nogb}/sysconfig"
 echo "$?" > "${nogb}/rc"
 assert_eq "0" "$(cat "${nogb}/rc")" "no grubby: rc 0"
 assert_match "$(cat "${nogb}/out")" "inactive: no grubby or no default boot entry \(ENA target ${UEK4}; DEFAULTKERNEL=kernel-uek-core\)" "no grubby: the inactive line is logged and recorded"
+assert_match "$(cat "${nogb}/bi/rec.txt")" "^context: ${nogb}/sysconfig: DEFAULTKERNEL=kernel-uek-core \(modified " "no grubby: the context lines are recorded on the inactive path too"
+assert_match "$(cat "${nogb}/bi/rec.txt")" "^context: kickstart %post log ${nogb}/ks-post\.log: modified absent$" "context: a missing kickstart %post log reads 'modified absent'"
+assert_match "$(cat "${nogb}/bi/rec.txt")" "^context: anaconda logs: ${nogb}/anaconda absent$" "context: a missing anaconda log directory is reported"
+if grep -q -E '^context: (installed|grubenv) ' "${nogb}/bi/rec.txt"; then
+  t_fail "context: without rpm / grub2-editenv on PATH, no installed/grubenv lines"
+else
+  t_pass "context: without rpm / grub2-editenv on PATH, no installed/grubenv lines"
+fi
 
 # 7. the installer's own retarget (pruned headers -> latest UEK) is followed
 run_case rt 9 0 "/boot/vmlinuz-${UEK4}" "/boot/vmlinuz-${RHCK}" "${UEK4}" "${UEK5}" kernel-core 0 1
@@ -171,6 +217,52 @@ assert_eq "" "$(calls rt2)" "retarget: kernel-install already moved it to the ne
 run_case own 9 0 "/boot/vmlinuz-${RHCK0}" "/boot/vmlinuz-${RHCK}" "${UEK4}" "${UEK4}" kernel-core 0 0
 assert_eq "/boot/vmlinuz-${RHCK0}" "$(final own)" "standalone: a non-target default is restored as found"
 assert_eq "stale line from a previous run" "$(rec own)" "standalone (no ENA_BOOT_DEFAULT_RECORD): no record file is written"
+
+# ---- (c) context lines (SPEC D.36) ------------------------------------------
+cs="${work}/same"
+assert_match "$(rec same)" "^context: ${cs}/sysconfig: UPDATEDEFAULT=yes DEFAULTKERNEL=kernel-uek-core \(modified 2026-12-06 01:02:03\)$" "context: /etc/sysconfig/kernel settings on one line with its mtime"
+assert_match "$(rec same)" "^context: kickstart %post log ${cs}/ks-post\.log: modified 2026-12-06 01:00:00$" "context: the kickstart %post log's mtime (compare with the sysconfig mtime)"
+assert_eq "context: installed kernel-uek-core-${UEK4} Sat 06 Dec 2026 01:01:00 AM UTC
+context: installed kernel-core-${RHCK0} Sat 06 Dec 2026 00:50:00 AM UTC" "$(rec same | grep '^context: installed ')" "context: only the core kernels, newest first, spaces squeezed"
+assert_match "$(rec same)" "^context: grubenv saved_entry=abc123-${UEK4}$" "context: grub2's saved_entry"
+assert_eq "context: anaconda ${cs}/anaconda/program.log:1:INFO program: Running... sed -i s/^DEFAULTKERNEL=.*/ /etc/sysconfig/kernel" "$(rec same | grep '^context: anaconda ')" "context: anaconda log lines naming the file or the key (file:line:text)"
+assert_match "$(out same)" '\[ena-driver\] \[boot-default\] context: installed kernel-uek-core-' "context: the lines are logged as well as recorded"
+if [[ "$(rec same | head -n 1)" == before:* && "$(rec same | tail -n 1)" == after:* ]]; then
+  t_pass "context: the record reads before, context, after"
+else
+  t_fail "context: the record reads before, context, after"
+fi
+if [[ "$(cat "${cs}/sysconfig")" == $'UPDATEDEFAULT=yes\nDEFAULTKERNEL=kernel-uek-core' && "$(date -r "${cs}/ks-post.log" '+%F %T')" == "2026-12-06 01:00:00" ]]; then
+  t_pass "context: read-only (sysconfig content and the %post log mtime unchanged)"
+else
+  t_fail "context: read-only (sysconfig content and the %post log mtime unchanged)"
+fi
+cb="${work}/bound"; mkdir -p "${cb}/anaconda"
+{
+  printf 'DEFAULTKERNEL %0300d\n' 0
+  for i in 2 3 4 5 6 7 8 9 10 11 12; do printf 'writing /etc/sysconfig/kernel %s\n' "${i}"; done
+} > "${cb}/anaconda/a.log"
+mkdir -p "${cb}/quiet"; printf 'nothing relevant\n' > "${cb}/quiet/b.log"
+bound_out="$(
+  # shellcheck source=/dev/null
+  . "${fns}"
+  ctx_mocks
+  # Globals consumed by the sourced functions.
+  # shellcheck disable=SC2034
+  {
+    BOOT_DEFAULT_SYSCONFIG="${cb}/missing"; BOOT_DEFAULT_KSPOST="${cb}/ks-post.log"
+    BOOT_DEFAULT_ANACONDA_DIR="${cb}/anaconda"; ENA_BOOT_DEFAULT_RECORD=""
+  }
+  boot_default_context
+  # Read by the sourced boot_default_context.
+  # shellcheck disable=SC2034
+  BOOT_DEFAULT_ANACONDA_DIR="${cb}/quiet"
+  boot_default_context
+)"
+assert_eq "8" "$(grep -c 'context: anaconda .*/a\.log:' <<<"${bound_out}")" "context: anaconda lines are bounded to 8"
+assert_eq "220" "$(grep -m1 'context: anaconda .*/a\.log:1:' <<<"${bound_out}" | sed 's/^.*context: anaconda //' | tr -d '\n' | wc -c | tr -d ' ')" "context: each anaconda line is cut at 220 characters"
+assert_match "${bound_out}" "context: anaconda logs in ${cb}/quiet mention neither sysconfig/kernel nor DEFAULTKERNEL" "context: no matching anaconda line is said explicitly"
+assert_match "${bound_out}" "context: ${cb}/missing: absent" "context: a missing /etc/sysconfig/kernel is reported"
 
 # ---- (b) wiring --------------------------------------------------------------
 ln_of() { grep -n -F -e "$1" "${INST}" | head -1 | cut -d: -f1; }
@@ -220,9 +312,12 @@ got="$(
 assert_eq "rc=1
 before: /boot/vmlinuz-X
 restored: /boot/vmlinuz-X
-rc=0" "${got}" "Phase 6: ena_boot_default_record -> rc 1 without a record, the record verbatim with one"
-p6blk="$(awk '/D\.34: the in-guest boot-default guard.s record/,/^    fi$/' "${MAIN}")"
-assert_match "${p6blk}" 'OL_MAJOR_VERSION\}" -ge 8 && "\$\{ENA_DRIVER_BUILD\}" -eq 1' "Phase 6: the record is printed on OL8-OL10 ENA builds"
-assert_match "${p6blk}" '\[OLAWS-ENA03\] ENA boot-default guard' "Phase 6: the record lines carry [OLAWS-ENA03]"
+rc=0" "${got}" "report: ena_boot_default_record -> rc 1 without a record, the record verbatim with one"
+p6body="$(sed -n '/^phase6_nitro_readiness_check() {/,/^}/p' "${MAIN}")"
+if grep -q -e 'OLAWS-ENA03\] ENA boot-default guard' -e 'ena_boot_default_record' <<<"${p6body}"; then
+  t_fail "Phase 6 no longer prints the record (moved to the Phase-5 build evidence report, D.36)"
+else
+  t_pass "Phase 6 no longer prints the record (moved to the Phase-5 build evidence report, D.36)"
+fi
 
 t_done

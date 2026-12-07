@@ -136,12 +136,19 @@ INSECURE_TLS="${INSECURE_TLS:-0}"
 # directory after provisioning and then deletes from the image. A SUCCESSFUL
 # build shows no guest output on the host console (virt-customize sends it to
 # the guest's /tmp/builder.log, which upstream copies to the VM directory as
-# builder.log -- SPEC D.35), so Phase 6 prints this record ([OLAWS-ENA03]).
+# builder.log -- SPEC D.35), so the wrapper's Phase-5 build evidence report
+# prints this record ([OLAWS-ENA03]; D.36).
 # Empty (default; standalone use) = log lines only, nothing written.
 ENA_BOOT_DEFAULT_RECORD="${ENA_BOOT_DEFAULT_RECORD:-}"
 # /etc/sysconfig/kernel, overridable for the t026 fixtures only (DEFAULTKERNEL
 # is read for the diagnostic lines; the guard never writes it).
 BOOT_DEFAULT_SYSCONFIG="${BOOT_DEFAULT_SYSCONFIG:-/etc/sysconfig/kernel}"
+# Read-only context sources of the guard's "context:" lines (SPEC D.36),
+# overridable for the t026 fixtures only: the kickstart %post log (upstream's
+# common::ks_log replays and deletes it AFTER this hook, which runs when
+# cloud/aws/provision.sh is sourced) and anaconda's logs in the installed system.
+BOOT_DEFAULT_KSPOST="${BOOT_DEFAULT_KSPOST:-/root/ks-post.log}"
+BOOT_DEFAULT_ANACONDA_DIR="${BOOT_DEFAULT_ANACONDA_DIR:-/var/log/anaconda}"
 BOOT_DEFAULT_BEFORE=""
 BOOT_DEFAULT_KVER0=""
 
@@ -395,9 +402,55 @@ boot_default_capture() {
   BOOT_DEFAULT_BEFORE="$(boot_default_kernel)"
   if [[ -z "${BOOT_DEFAULT_BEFORE}" ]]; then
     _bd_emit "inactive: no grubby or no default boot entry (ENA target ${kver}; DEFAULTKERNEL=$(boot_default_type))"
-    return 0
+  else
+    _bd_emit "before: ${BOOT_DEFAULT_BEFORE} (ENA target ${kver}; DEFAULTKERNEL=$(boot_default_type))"
   fi
-  _bd_emit "before: ${BOOT_DEFAULT_BEFORE} (ENA target ${kver}; DEFAULTKERNEL=$(boot_default_type))"
+  boot_default_context
+}
+
+# _bd_mtime <file>: "YYYY-MM-DD HH:MM:SS" of the file, or "absent".
+_bd_mtime() {
+  if [[ -e "$1" ]]; then
+    date -r "$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "unknown"
+  else
+    echo "absent"
+  fi
+}
+
+# Read-only "context:" lines for the record (SPEC D.36), so the next build
+# shows WHO set DEFAULTKERNEL (D.34's open question): /etc/sysconfig/kernel
+# with its mtime against the kickstart %post log's, the installed core kernels
+# newest-first with their install times, grub2's saved_entry, and anaconda's
+# log lines that mention the file or the key. Bounded; never fails.
+boot_default_context() {
+  local cfg line n=0
+  if [[ -r "${BOOT_DEFAULT_SYSCONFIG}" ]]; then
+    cfg="$(grep -v -E '^[[:space:]]*(#|$)' "${BOOT_DEFAULT_SYSCONFIG}" 2>/dev/null | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true)"
+    _bd_emit "context: ${BOOT_DEFAULT_SYSCONFIG}: ${cfg:-(no settings)} (modified $(_bd_mtime "${BOOT_DEFAULT_SYSCONFIG}"))"
+  else
+    _bd_emit "context: ${BOOT_DEFAULT_SYSCONFIG}: absent"
+  fi
+  _bd_emit "context: kickstart %post log ${BOOT_DEFAULT_KSPOST}: modified $(_bd_mtime "${BOOT_DEFAULT_KSPOST}")"
+  if command -v rpm >/dev/null 2>&1; then
+    while IFS= read -r line; do
+      [[ -n "${line}" ]] || continue
+      _bd_emit "context: installed ${line}"
+    done < <(rpm -qa --last 2>/dev/null | grep -E '^kernel(-uek)?-core-[0-9]' | head -n 8 | tr -s ' ' || true)
+  fi
+  if command -v grub2-editenv >/dev/null 2>&1; then
+    line="$(grub2-editenv list 2>/dev/null | grep '^saved_entry=' | head -n 1 || true)"
+    _bd_emit "context: grubenv ${line:-saved_entry unset}"
+  fi
+  if [[ -d "${BOOT_DEFAULT_ANACONDA_DIR}" ]]; then
+    while IFS= read -r line; do
+      [[ -n "${line}" ]] || continue
+      _bd_emit "context: anaconda ${line:0:220}"
+      n=$((n + 1))
+    done < <(grep -H -n -i -E 'sysconfig/kernel|DEFAULTKERNEL' "${BOOT_DEFAULT_ANACONDA_DIR}"/*.log 2>/dev/null | head -n 8 || true)
+    [[ "${n}" -gt 0 ]] || _bd_emit "context: anaconda logs in ${BOOT_DEFAULT_ANACONDA_DIR} mention neither sysconfig/kernel nor DEFAULTKERNEL"
+  else
+    _bd_emit "context: anaconda logs: ${BOOT_DEFAULT_ANACONDA_DIR} absent"
+  fi
 }
 
 boot_default_restore() {

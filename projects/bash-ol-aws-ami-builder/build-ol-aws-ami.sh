@@ -180,7 +180,8 @@ ENA_BUILD_VERSION=""
 # File name of the ENA installer's boot-default guard record (SPEC D.34). On
 # OL8-OL10 the ENA hook writes it into upstream's /.build-info, which
 # build-image.sh copies out into the VM directory next to the VMDK after
-# provisioning (and deletes from the image); Phase 6 prints it ([OLAWS-ENA03]).
+# provisioning (and deletes from the image); the Phase-5 build evidence report
+# prints it ([OLAWS-ENA03]; D.36).
 ENA_BOOT_DEFAULT_RECORD_NAME="ol-aws-ena-boot-default.txt"
 # SSM Agent install (default ON -> the AMI ships an enabled, AWS-compliant Amazon
 # SSM Agent; --skip-ssm-agent turns it OFF). Wired for OL6-OL10. The pinned/latest
@@ -780,6 +781,17 @@ load_env() {
   # Indeterminate results (inspection tools missing, initramfs not extractable)
   # are fail-open: warn and continue, never abort an otherwise-good build.
   : "${NITRO_PRECHECK:=enforce}"
+  # Build evidence report (end of Phase 5; SPEC D.36). Prints the in-guest
+  # facts that upstream copied out into the VM directory -- which lives on the
+  # build host -- into the console log itself (and so into --log-file):
+  #   summary (default) - VM directory inventory, kernel.txt, the kernel
+  #                       packages, repolist, the ENA boot-default record and
+  #                       a filtered builder.log excerpt
+  #   full              - the same, with every builder.log line
+  #   off               - no report
+  local _build_evidence_in="${BUILD_EVIDENCE:-summary}"
+  BUILD_EVIDENCE="$(build_evidence_mode "${_build_evidence_in}")" \
+    || die "BUILD_EVIDENCE must be summary, full or off (got '${_build_evidence_in}')"
   # Build-time boot mode.
   # IMPORTANT: Oracle's build-image.sh enforces BOOT_MODE=bios for AWS.
   # See cloud/aws/image-scripts.sh in oracle-linux-image-tools.
@@ -2891,7 +2903,8 @@ OLAWS_OL6_CLOUD_USER_BODY
   # it during provisioning. It is injected on every major unless
   # --skip-ena-driver (OL5 via the host-supply model; OL6-OL10 in-guest). On
   # OL8-OL10 the invocation also names the boot-default guard's record file in
-  # upstream's /.build-info (SPEC D.34; printed by Phase 6). The installer
+  # upstream's /.build-info (SPEC D.34; printed by the Phase-5 build evidence
+  # report, D.36). The installer
   # detects the installed UEK kernel from /lib/modules (provisioning runs under a
   # libguestfs appliance, so `uname -r` is the appliance kernel), and builds via
   # DKMS against that kernel. The embedded heredoc is single-quoted, so the
@@ -2930,7 +2943,8 @@ OLAWS_OL6_CLOUD_USER_BODY
         _ena_hook_invoke="ENA_DRIVER_VERSION=${ENA_BUILD_VERSION} /usr/local/sbin/ol-aws-install-ena-driver.sh"
       fi
       # OL8-OL10: the boot-default guard's record goes into upstream's
-      # /.build-info (copied out to the VM dir; printed by Phase 6 -- D.34).
+      # /.build-info (copied out to the VM dir; printed by the Phase-5 build
+      # evidence report -- D.34/D.36).
       if [[ "${OL_MAJOR_VERSION}" -ge 8 ]]; then
         _ena_hook_invoke="ENA_BOOT_DEFAULT_RECORD=/.build-info/${ENA_BOOT_DEFAULT_RECORD_NAME} ${_ena_hook_invoke}"
       fi
@@ -4753,6 +4767,144 @@ ena_boot_default_record() {
   cat "${f}"
 }
 
+# ---- Build evidence report (end of Phase 5; SPEC D.36) ----------------------
+# A successful build shows no in-guest output on the console: virt-customize
+# keeps it in the guest's /tmp/builder.log, and upstream copies that file and
+# /.build-info out into the VM directory (D.35) -- on the build host, which may
+# be gone by the time a question comes up (D.34's open question was lost that
+# way). These helpers print the in-guest facts into the console log itself.
+# Read-only and best-effort: they never fail a build.
+BUILD_EVIDENCE_EXCERPT_MAX=400
+
+# build_evidence_mode <value>
+# Echo the normalized BUILD_EVIDENCE mode (summary | full | off, any case);
+# rc 1 (no output) for anything else.
+build_evidence_mode() {
+  local m="${1,,}"
+  case "${m}" in
+    summary|full|off) printf '%s\n' "${m}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# log_guest <source>
+# Print stdin verbatim as "<ts> [GUEST] [<source>] <line>": printf, so no
+# escape interpretation (log_info uses echo -e); a trailing CR is dropped.
+log_guest() {
+  local src="$1" ts line
+  ts="$(date '+%Y-%m-%d %H:%M:%S')"
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    printf '%s \033[35m[GUEST]\033[0m \033[90m[%s]\033[0m %s\n' "${ts}" "${src}" "${line%$'\r'}"
+  done
+}
+
+# build_evidence_filter
+# The summary view of a builder.log (stdin -> stdout): upstream's step
+# messages ("--- x ---" / "=== x ==="), the kickstart %post messages and its
+# kernel package listing (upstream's common::ks_log replays /root/ks-post.log),
+# and every line of this project's in-guest hooks ([ena-driver], [ssm-agent],
+# [awscli], ...). dnf's transaction output is left out.
+build_evidence_filter() {
+  sed 's/\r$//' | grep -E \
+    -e '^(--- .* ---|=== .* ===)$' \
+    -e '^(\.\.\. Kickstart: .* \.\.\.|>>> Kickstart: .* <<<)$' \
+    -e '^kernel[a-z0-9-]*-[0-9][^[:space:]]*$' \
+    -e '^\[[a-z][a-z0-9-]*\]' || true
+}
+
+# build_evidence_kernel_pkgs
+# pkglist.csv ("NAME","EPOCH","VERSION","RELEASE","ARCH"; OL5 writes %{EPOCH})
+# on stdin -> the kernel* packages as NAME-VERSION-RELEASE.ARCH.
+build_evidence_kernel_pkgs() {
+  sed -n 's/^"\(kernel[^"]*\)","[^"]*","\([^"]*\)","\([^"]*\)","\([^"]*\)"$/\1-\2-\3.\4/p'
+}
+
+# build_evidence_report <vm_dir> [<note>]
+# Print the evidence upstream left in the VM directory, per BUILD_EVIDENCE.
+build_evidence_report() {
+  local dir="$1" note="${2:-}" mode line total sel shown bd_rec
+  mode="$(build_evidence_mode "${BUILD_EVIDENCE:-summary}")" || mode="summary"
+  if [[ "${mode}" == "off" ]]; then
+    log_info "Build evidence report: skipped (BUILD_EVIDENCE=off)"
+    return 0
+  fi
+  log_info "Build evidence report (BUILD_EVIDENCE=${mode}; the in-guest facts upstream copied out to the VM directory)${note:+ -- ${note}}"
+  if [[ ! -d "${dir}" ]]; then
+    log_warn "  [OLAWS-EVID01] VM directory not found: ${dir}"
+    return 0
+  fi
+  log_info "  [OLAWS-EVID01] VM directory: ${dir}"
+  while IFS= read -r line; do
+    log_info "    ${line}"
+  done < <(find "${dir}" -maxdepth 1 -type f -printf '%f (%s bytes)\n' 2>/dev/null | LC_ALL=C sort)
+
+  # The final kernel state: upstream's kernel.txt (the default kernel at the
+  # end of provisioning) and the kernel packages left in the image.
+  if [[ -s "${dir}/kernel.txt" ]]; then
+    log_info "  [OLAWS-EVID02] default kernel (kernel.txt): $(head -n 1 "${dir}/kernel.txt")"
+  else
+    log_info "  [OLAWS-EVID02] default kernel (kernel.txt): absent"
+  fi
+  if [[ -s "${dir}/pkglist.csv" ]]; then
+    log_info "  [OLAWS-EVID02] kernel packages in the image (pkglist.csv):"
+    build_evidence_kernel_pkgs < "${dir}/pkglist.csv" | log_guest "pkglist.csv"
+  fi
+  if [[ -s "${dir}/repolist.txt" ]]; then
+    log_info "  [OLAWS-EVID03] repositories at the end of provisioning (repolist.txt):"
+    sed -n '1,40p' "${dir}/repolist.txt" | log_guest "repolist.txt"
+  fi
+
+  # D.34: the ENA installer's boot-default guard record (OL8-OL10).
+  if [[ "${OL_MAJOR_VERSION:-0}" -ge 8 && "${ENA_DRIVER_BUILD:-0}" -eq 1 ]]; then
+    if bd_rec="$(ena_boot_default_record "${dir}")"; then
+      log_info "  [OLAWS-ENA03] ENA boot-default guard (in-guest record from the package-install step):"
+      printf '%s\n' "${bd_rec}" | log_guest "${ENA_BOOT_DEFAULT_RECORD_NAME}"
+    else
+      log_info "  [OLAWS-ENA03] ENA boot-default guard: no record in ${dir} (guard inactive)"
+    fi
+  fi
+
+  # builder.log: everything the in-guest provisioning printed.
+  if [[ ! -s "${dir}/builder.log" ]]; then
+    log_info "  [OLAWS-EVID04] builder.log: absent"
+    return 0
+  fi
+  total="$(wc -l < "${dir}/builder.log" | tr -d ' ')"
+  if [[ "${mode}" == "full" ]]; then
+    log_info "  [OLAWS-EVID04] builder.log (all ${total} lines):"
+    log_guest "builder.log" < "${dir}/builder.log"
+    return 0
+  fi
+  sel="$(build_evidence_filter < "${dir}/builder.log")"
+  shown=0
+  [[ -z "${sel}" ]] || shown="$(printf '%s\n' "${sel}" | wc -l | tr -d ' ')"
+  log_info "  [OLAWS-EVID04] builder.log excerpt (${shown} of ${total} lines: step messages, kickstart kernel lines, this project's hooks; BUILD_EVIDENCE=full prints every line):"
+  [[ "${shown}" -eq 0 ]] || sed -n "1,${BUILD_EVIDENCE_EXCERPT_MAX}p" <<< "${sel}" | log_guest "builder.log"
+  if [[ "${shown}" -gt "${BUILD_EVIDENCE_EXCERPT_MAX}" ]]; then
+    log_info "  [OLAWS-EVID04] ... $((shown - BUILD_EVIDENCE_EXCERPT_MAX)) more excerpt lines not shown (BUILD_EVIDENCE=full prints the whole builder.log)"
+  fi
+}
+
+# build_evidence_on_failure <workspace> <ref_file>
+# After a failed build-image.sh: if upstream got as far as copying this run's
+# builder.log out (a failure AFTER the in-guest step, e.g. in virt-sysprep),
+# print the report from that VM directory; otherwise say why there is none
+# (on a guest-side failure virt-customize prints the guest log itself, in the
+# [EXTERNAL] lines). <ref_file> is this run's generated env file.
+build_evidence_on_failure() {
+  local ws="$1" ref="$2" mode bl=""
+  mode="$(build_evidence_mode "${BUILD_EVIDENCE:-summary}")" || mode="summary"
+  [[ "${mode}" != "off" ]] || return 0
+  if [[ -d "${ws}" && -e "${ref}" ]]; then
+    bl="$(find "${ws}" -maxdepth 3 -name builder.log -newer "${ref}" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [[ -n "${bl}" ]]; then
+    build_evidence_report "$(dirname "${bl}")" "the build FAILED after the in-guest provisioning step"
+  else
+    log_info "  [OLAWS-EVID01] no VM-directory evidence for this run: builder.log was not copied out (the build stopped before or inside the in-guest provisioning step; a guest-side failure prints the guest log in the [EXTERNAL] lines above)"
+  fi
+}
+
 nitro_family_examples() {
   case "$1" in
     v2) echo "e.g. M5 C5 R5 T3" ;;
@@ -5205,8 +5357,10 @@ phase5_run_build() {
       log_warn "Reaping leftover transient build VM: ${dom}"
       virsh destroy "${dom}" >/dev/null 2>&1 || true
     done < <(comm -13 <(printf '%s\n' "${doms_before}") <(printf '%s\n' "${doms_after}"))
+    build_evidence_on_failure "${WORKSPACE}" "${tool_env}" || true
     die "build-image.sh timed out after ${BUILD_TIMEOUT_MIN} minutes (raise BUILD_TIMEOUT_MIN for slow hosts/links, or set SERIAL_CONSOLE=no for a bounded headless install)"
   elif [[ ${build_rc} -ne 0 ]]; then
+    build_evidence_on_failure "${WORKSPACE}" "${tool_env}" || true
     die "build-image.sh failed (exit ${build_rc})"
   fi
 
@@ -5221,6 +5375,10 @@ phase5_run_build() {
 
   log_info "VMDK file: ${VMDK_PATH}"
   log_info "Size:      $(du -h "${VMDK_PATH}" | awk '{print $1}')"
+
+  # The in-guest evidence, onto the console (SPEC D.36). Never fails the build.
+  build_evidence_report "$(dirname "${VMDK_PATH}")" \
+    || log_warn "Build evidence report could not be completed (ignored; the build itself succeeded)"
 }
 
 #------------------------------------------------------------------------------
@@ -5844,20 +6002,8 @@ phase6_nitro_readiness_check() {
     # carries no modinfo version field (true for OL7/OL8 in-tree ENA).
     log_info "  ENA Driver (Kernel in-box) - ${inbox_disp}"
     log_info "  ENA Driver (Self-Build)    - ${self_disp}"
-    # D.34: the in-guest boot-default guard's record (a successful build shows
-    # no guest output on the console; the full log is the VM directory's
-    # builder.log -- D.35). OL8-OL10.
-    if [[ "${OL_MAJOR_VERSION}" -ge 8 && "${ENA_DRIVER_BUILD}" -eq 1 ]]; then
-      local bd_rec bd_line
-      if bd_rec="$(ena_boot_default_record "$(dirname "${img}")")"; then
-        log_info "  [OLAWS-ENA03] ENA boot-default guard (in-guest record from the package-install step):"
-        while IFS= read -r bd_line; do
-          log_info "    ${bd_line}"
-        done <<< "${bd_rec}"
-      else
-        log_info "  [OLAWS-ENA03] ENA boot-default guard: no record in $(dirname "${img}") (guard inactive)"
-      fi
-    fi
+    # (The ENA boot-default guard record, [OLAWS-ENA03], is printed by the
+    # Phase-5 build evidence report -- D.36 -- so NITRO_PRECHECK=off keeps it.)
     log_info "  --- Nitro instance assurance (advisory) ---"
     log_info "    signal : ${signal}"
     local gen tier
