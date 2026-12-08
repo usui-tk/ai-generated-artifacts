@@ -89,7 +89,7 @@ builder_host_profile=amazon-linux/2023
 ./build-iso-to-ec2-ami.sh host-check --host-profile "$builder_host_profile"
 ```
 
-SELinux が有効な Permissive ホストで実行する場合は、ビルド設定のトップレベルに `"allow_selinux_permissive": true` を追加します。同じ例外条件でホストを検査するときは、`host-plan` または `host-check` に `--allow-selinux-permissive` を付けます。ホストの JSON に例外を記録し、標準エラーに警告を出します。ゲストの SELinux 要件と Enforcing ホストでの受入手順も適用します。[実環境受入](TESTING.md#ec2-acceptance)
+SELinux が有効な Permissive ホストで実行する場合は、ビルド設定のトップレベルに `"allow_selinux_permissive": true` を追加します。同じ例外条件でホストを検査するときは、`host-plan` または `host-check` に `--allow-selinux-permissive` を付けます。ホストの JSON に例外を記録し、標準エラーに警告を出します。この記録は同じ実行の以降の操作にも引き継がれ、ホストを Enforcing に戻した後の操作でも残ります。ゲストの SELinux 要件と Enforcing ホストでの受入手順も適用します。[実環境受入](TESTING.md#ec2-acceptance)
 
 ### Oracle Linux 10
 
@@ -172,7 +172,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.15.0 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.15.1 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 

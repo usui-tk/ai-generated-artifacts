@@ -18,6 +18,19 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-08
+
+### Fixed
+
+- A run keeps the build-host SELinux Permissive exception on record. In
+  0.15.0 each configured operation replaced `host-evidence.json`, so a later
+  operation on an Enforcing host removed the only record of the exception, and
+  the stderr warning never reached the run's diagnostic log. Operations now
+  write `selinux.permissive_used_in_run`, add
+  `selinux-permissive-used-earlier-in-run` to `warnings` when an earlier
+  operation used the exception, and repeat the notice as a `[WARN]` line in
+  the diagnostic log. An unreadable `host-evidence.json` stops the operation.
+
 ## [0.15.0] - 2026-12-08
 
 ### Added

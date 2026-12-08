@@ -280,6 +280,45 @@ function test_permissive_config_allows_mock_install_and_records_evidence { #@tes
     [[ $(builder_calls qemu-system-x86_64) != '[]' && $(builder_calls aws) == '[]' ]]
 }
 
+function test_permissive_exception_stays_on_record_for_the_run { #@test
+    builder_sandbox_setup
+    export MOCK_SELINUX_MODE=Permissive
+    builder_config '.allow_selinux_permissive=true'
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 0 && $stderr == *'uses the build-host SELinux Permissive exception'* ]]
+    jq -e '.selinux.permissive_used and .selinux.permissive_used_in_run and
+        .warnings == ["selinux-permissive-allowed"]' "$RUN_DIR/host-evidence.json"
+    grep -lF 'uses the build-host SELinux Permissive exception' "$RUN_DIR"/install.stderr.*.log
+
+    export MOCK_SELINUX_MODE=Enforcing
+    builder_config '.allow_selinux_permissive=false'
+    run --separate-stderr builder_sandbox_cli install
+    [[ $stderr == *'An earlier operation of this run used the build-host SELinux Permissive exception'* ]]
+    jq -e '.ready and .selinux.mode == "Enforcing" and (.selinux.permissive_used | not) and
+        .selinux.permissive_used_in_run and
+        .warnings == ["selinux-permissive-used-earlier-in-run"]' "$RUN_DIR/host-evidence.json"
+    run --separate-stderr builder_sandbox_cli status
+    [[ $status -eq 0 ]]
+    jq -e '.build_host.selinux.permissive_used_in_run and
+        (.build_host.warnings | index("selinux-permissive-used-earlier-in-run") != null)' <<< "$output"
+
+    local recorded
+    recorded=$(< "$RUN_DIR/host-evidence.json")
+    printf '%s\n' '[]' > "$RUN_DIR/host-evidence.json"
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 1 && $stderr == *'Cannot read the recorded host evidence'* ]]
+    [[ $(< "$RUN_DIR/host-evidence.json") == '[]' ]]
+    printf '%s\n' "$recorded" > "$RUN_DIR/host-evidence.json"
+}
+
+function test_enforcing_run_records_no_permissive_exception { #@test
+    builder_sandbox_setup
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 0 && $stderr != *'Permissive exception'* ]]
+    jq -e '.ready and .selinux.mode == "Enforcing" and (.selinux.permissive_used | not) and
+        .selinux.permissive_used_in_run == false and .warnings == []' "$RUN_DIR/host-evidence.json"
+}
+
 function test_permissive_opt_in_does_not_override_other_blockers { #@test
     builder_sandbox_setup
     builder_config '.allow_selinux_permissive=true'

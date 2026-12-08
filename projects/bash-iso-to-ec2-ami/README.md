@@ -89,7 +89,7 @@ builder_host_profile=amazon-linux/2023
 ./build-iso-to-ec2-ami.sh host-check --host-profile "$builder_host_profile"
 ```
 
-For a run that explicitly accepts an enabled, Permissive host, add `"allow_selinux_permissive": true` to the top-level run configuration. Pass `--allow-selinux-permissive` to `host-plan` or `host-check` when inspecting that same exception. The host report records the exception and the command emits a warning on stderr. Guest SELinux requirements and the Enforcing host-qualification procedure still apply. [Acceptance procedure](TESTING.md#ec2-acceptance)
+For a run that explicitly accepts an enabled, Permissive host, add `"allow_selinux_permissive": true` to the top-level run configuration. Pass `--allow-selinux-permissive` to `host-plan` or `host-check` when inspecting that same exception. The host report records the exception and the command emits a warning on stderr. The run keeps that record for its later operations, including operations on a host that has returned to Enforcing. Guest SELinux requirements and the Enforcing host-qualification procedure still apply. [Acceptance procedure](TESTING.md#ec2-acceptance)
 
 ### Oracle Linux 10
 
@@ -172,7 +172,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.15.0 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.15.1 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 

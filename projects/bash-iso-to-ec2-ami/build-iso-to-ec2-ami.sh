@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.15.0
+readonly TOOL_VERSION=0.15.1
 
 usage() {
     cat <<'USAGE'
@@ -44,6 +44,7 @@ USAGE
 }
 
 log() { printf '%(%Y-%m-%d %H:%M:%S)T  [INFO]  %s\n' -1 "$*" >&2; }
+warn() { printf '%(%Y-%m-%d %H:%M:%S)T  [WARN]  %s\n' -1 "$*" >&2; }
 die() { printf '%(%Y-%m-%d %H:%M:%S)T  [ERROR]  %s\n' -1 "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Required command missing: $1"; }
 
@@ -456,7 +457,33 @@ open_operation() {
     host_check "${1:-$COMMAND}" "$ALLOW_SELINUX_PERMISSIVE"
     open_run
     start_run_log
-    printf '%s\n' "$HOST_EVIDENCE_JSON" | state_write "$HOST_EVIDENCE"
+    record_host_evidence
+}
+
+# A run keeps its SELinux Permissive exception on record once any operation used it.
+# host_check reports before the run log starts, so the notice is repeated for that log.
+record_host_evidence() {
+    local earlier=false
+    if [[ -e $HOST_EVIDENCE ]]; then
+        earlier=$(jq -r '
+            if type == "object"
+            then (.selinux.permissive_used == true or .selinux.permissive_used_in_run == true)
+            else error("unexpected host evidence") end
+        ' "$HOST_EVIDENCE" 2>/dev/null) || earlier=invalid
+        [[ $earlier == true || $earlier == false ]] ||
+            die "Cannot read the recorded host evidence: $HOST_EVIDENCE"
+    fi
+    if jq -e '.selinux.permissive_used == true' <<< "$HOST_EVIDENCE_JSON" >/dev/null; then
+        warn "This operation uses the build-host SELinux Permissive exception. The run evidence records it."
+    elif [[ $earlier == true ]]; then
+        warn "An earlier operation of this run used the build-host SELinux Permissive exception."
+    fi
+    jq -c --argjson earlier "$earlier" '
+        .selinux.permissive_used_in_run = (.selinux.permissive_used == true or $earlier)
+        | if $earlier and .selinux.permissive_used != true
+          then .warnings = ((.warnings // []) + ["selinux-permissive-used-earlier-in-run"])
+          else . end
+    ' <<< "$HOST_EVIDENCE_JSON" | state_write "$HOST_EVIDENCE"
 }
 
 start_run_log() {
