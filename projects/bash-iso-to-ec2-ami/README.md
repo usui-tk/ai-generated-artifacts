@@ -156,7 +156,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-Version 0.14.0 is the pre-live-test candidate for a GitHub sandbox intake commit. Complete the local and documentation checks before committing. Run live Nested KVM and AWS acceptance after the commit and record the exact commit SHA in the test evidence. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.14.1 passes the strict local gate and the documentation gate. Live Nested KVM and AWS acceptance has not been run yet. Each acceptance run records the exact commit SHA in its test evidence. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 

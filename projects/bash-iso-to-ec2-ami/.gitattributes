@@ -7,3 +7,9 @@
 # Preserve the inventory digest inputs and the published armored fixtures.
 *.tsv           text eol=lf
 *.asc           text eol=lf
+
+# Keep the repository definitions, the armored vendor key, and the tool dotfiles in LF format.
+*.repo                  text eol=lf
+VMWARE-RPM-GPG-KEY-4096 text eol=lf
+.gitattributes          text eol=lf
+.shellcheckrc           text eol=lf

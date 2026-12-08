@@ -154,12 +154,14 @@ function test_consistent_object_handles_old_head_output_without_checksum_type { 
     jq -e '.upload_verified == true' "$STATE"
 }
 
-function test_default_s3_prefix_changes_only_for_new_runs { #@test
+function test_default_s3_prefix_rejects_a_journal_with_another_key { #@test
     run -0 --separate-stderr release_response upload
     jq -e '.object_key | startswith("iso-to-ec2-ami/test-run/")' "$STATE"
-    update_json "$STATE" '.object_key |= sub("^iso-to-ec2-ami/"; "iso-to-ami/")'
-    run -0 --separate-stderr release_response upload
-    jq -e '.[-1] | .[index("--key") + 1] | startswith("iso-to-ami/test-run/")' <<< "$(release_calls head-object)"
+    update_json "$STATE" '.object_key |= sub("^iso-to-ec2-ami/"; "another-prefix/")'
+    : > "$CALLS"
+    run -1 --separate-stderr release_response upload
+    [[ $stderr == *'AWS state belongs to another run, configuration, or artifact.'* ]]
+    jq -e 'length == 0' <<< "$(release_calls head-object)"
 }
 
 function test_explicit_custom_s3_prefix_is_preserved { #@test
@@ -228,12 +230,23 @@ JSON
     jq -e 'length == 2' <<< "$(release_calls register-image)"
 }
 
-function test_register_resumes_legacy_saved_name_and_tags { #@test
+function test_register_resume_rejects_saved_name_or_tags_from_another_run { #@test
+    local saved calls
     run '!' --separate-stderr release_response register deny-register
-    update_json "$STATE" '.ami_name = "iso-to-ami-test-run" | .image_tags |= map(select(.Key == "BuildRunId"))'
-    run -0 --separate-stderr release_response register
-    jq -e '.ami_available == true and .ami_name == "iso-to-ami-test-run"' "$STATE"
-    jq -e '.[-1] | .[index("--name") + 1] == "iso-to-ami-test-run"' <<< "$(release_calls register-image)"
+    saved=$(< "$STATE")
+    calls=$(release_calls register-image | jq 'length')
+    update_json "$STATE" '.ami_name = "another-name-test-run"'
+    run -1 --separate-stderr release_response register
+    [[ $stderr == *'Saved AMI name or tags do not match this run.'* ]]
+    printf '%s\n' "$saved" > "$STATE"
+    update_json "$STATE" '.image_tags |= map(select(.Key == "BuildRunId"))'
+    run -1 --separate-stderr release_response register
+    [[ $stderr == *'Saved AMI name or tags do not match this run.'* ]]
+    printf '%s\n' "$saved" > "$STATE"
+    update_json "$STATE" 'del(.image_tags)'
+    run -1 --separate-stderr release_response register
+    [[ $stderr == *'Saved AMI name or tags do not match this run.'* ]]
+    jq -e --argjson calls "$calls" 'length == $calls' <<< "$(release_calls register-image)"
 }
 
 function test_s3_bucket_constraints_reject_invalid_names_before_aws_calls { #@test

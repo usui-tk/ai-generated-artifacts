@@ -18,6 +18,26 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-08
+
+### Changed
+
+- README (English and Japanese) and SPEC describe the sandbox stage and the
+  pending live acceptance without referring to the intake commit itself.
+- SPEC records the expiry dates of the pinned AWS CLI and SSM Agent signing
+  keys.
+- `.gitattributes` pins LF line endings for the repository definitions, the
+  Photon vendor key, and the tool dotfiles.
+- Two release publication cases now verify that a journal whose object key,
+  AMI name, or image tags belong to another run stops before any AWS call.
+
+### Removed
+
+- Handling for the unreleased `iso-to-ami` S3 key prefix and AMI name. The
+  default prefix is `iso-to-ec2-ami`, the AMI name always carries the guest
+  profile and version, and the imported snapshot is always tagged. A run
+  journal without `image_tags` no longer matches.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

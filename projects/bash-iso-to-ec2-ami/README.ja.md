@@ -156,7 +156,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-バージョン 0.14.0 は、実環境テスト前に GitHub へ sandbox として取り込む候補です。コミット前に厳格ローカルゲートと文書の適合を確認します。Nested KVM と AWS での受入はコミット後に実施し、検証証跡に対象コミット SHA を記録します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.14.1 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS での受入は未実施です。受入を実施するときは、検証証跡に対象コミット SHA を記録します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 

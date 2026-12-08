@@ -100,16 +100,7 @@ aws_config_read() {
     AWS_RUN_ACCOUNT=$(jq -r '.aws.account_id' "$CONFIG")
     AWS_RUN_BUCKET=$(jq -r '.aws.bucket' "$CONFIG")
     AWS_RUN_PREFIX=$(jq -r '.aws.prefix // empty' "$CONFIG")
-    if [[ -z $AWS_RUN_PREFIX ]]; then
-        AWS_RUN_PREFIX=iso-to-ec2-ami
-        # Omitted prefixes in existing journals retain the exact historical key.
-        # aws_state_open still validates the configuration, artifact and account.
-        if [[ -f $AWS_STATE && -n ${AWS_DISK_HASH:-} ]] &&
-            jq -e --arg key "iso-to-ami/$RUN_ID/$AWS_DISK_HASH/image.vmdk" \
-                '.object_key == $key' "$AWS_STATE" >/dev/null; then
-            AWS_RUN_PREFIX=iso-to-ami
-        fi
-    fi
+    [[ -n $AWS_RUN_PREFIX ]] || AWS_RUN_PREFIX=iso-to-ec2-ami
     AWS_RUN_PREFIX=${AWS_RUN_PREFIX%/}
     AWS_RUN_ROLE=$(jq -r '.aws.role_name // "vmimport"' "$CONFIG")
     AWS_RUN_KMS=$(jq -r '.aws.kms_key_id // ""' "$CONFIG")
@@ -188,15 +179,8 @@ aws_state_open() {
             and .disk_sha256 == $sha and .object_key == $key
             and .account_id == $account and .region == $region and .bucket == $bucket
         ' "$AWS_STATE" > /dev/null || die "AWS state belongs to another run, configuration, or artifact."
-        local saved_name
-        saved_name=$(jq -er '.ami_name | strings' "$AWS_STATE") || die "Invalid saved AMI name."
-        if [[ $saved_name == "iso-to-ami-$RUN_ID" ]]; then
-            AWS_IMAGE_NAME=$saved_name
-            AWS_IMAGE_DESCRIPTION="ISO to AMI run $RUN_ID"
-            AWS_IMAGE_TAGS=$(jq -ce '[.[] | select(.Key != "Name" and .Key != "GuestProfile")]' <<< "$AWS_IMAGE_TAGS")
-        fi
         jq -e --arg name "$AWS_IMAGE_NAME" --argjson tags "$AWS_IMAGE_TAGS" '
-            .ami_name == $name and ((.image_tags // $tags) == $tags)
+            .ami_name == $name and .image_tags == $tags
         ' "$AWS_STATE" >/dev/null || die "Saved AMI name or tags do not match this run."
         return
     fi
@@ -386,11 +370,7 @@ aws_wait_snapshot() {
                     jq -e '.Snapshots[0].Encrypted == true' <<< "$result" > /dev/null ||
                         die "KMS encryption was requested but the snapshot is not encrypted."
                 fi
-                # A legacy published AMI may outlive its import task history.
-                if [[ $AWS_IMAGE_NAME != "iso-to-ami-$RUN_ID" ]] ||
-                    jq -e '.ami_id == null' "$AWS_STATE" >/dev/null; then
-                    aws_snapshot_tag "$result" "$import_confirmed"
-                fi
+                aws_snapshot_tag "$result" "$import_confirmed"
                 return 0
                 ;;
             pending)

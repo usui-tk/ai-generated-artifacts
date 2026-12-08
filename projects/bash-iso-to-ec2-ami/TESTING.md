@@ -21,9 +21,9 @@ doc-provenance:
 | Official repository OCI | `tests/oci-run-guest.sh` | Pinned Oracle and Azure Linux matrix. Separate Photon OCI component results are listed below |
 | EC2 | `build --apply` and `smoke --apply` | Target-host acceptance procedure for Nested KVM, actual vendor media, guest boot, private AMI, Nitro, and SSM |
 
-Version 0.14.0 passed 384 checks with zero failures or skips on each of Bash 4.4.0 and 5.2.37. Each run covered 82 syntax checks, 2 ShellCheck invocations, and 300 Bats cases (7 CLI, 19 harness, and 274 regression) across 21 reconciled TAP/JUnit pairs.
+Version 0.14.1 passed 384 checks with zero failures or skips on Bash 5.2.21 with Python 3.13.18. The run covered 82 syntax checks, 2 ShellCheck invocations, and 300 Bats cases (7 CLI, 19 harness, and 274 regression) across 21 reconciled TAP/JUnit pairs.
 
-A separate strict run with Bash 5.2.37 and Python 3.9.25 passed the same 384 checks on the Linux validation host with zero failures or skips.
+Version 0.14.0 passed the same 384 checks on each of Bash 4.4.0 and 5.2.37, and in a separate strict run with Bash 5.2.37 and Python 3.9.25 on the Linux validation host. Version 0.14.1 changes `lib/aws.sh` and two release publication cases. The Bash 4.4.0 and Python 3.9.25 runs have not been repeated for 0.14.1.
 
 On 2026-12-08 JST, focused Nitro, kernel transition, and SSM smoke regressions passed 31 cases on each of Bash 4.4.0 and 5.2.37 with Python 3.9.25. A local QEMU 10.0.13 capability probe selected passt when the compatible helper was present and SLIRP when it was absent. The probe exercised executable capabilities. Guest DNS and EC2 services require their respective acceptance runs.
 

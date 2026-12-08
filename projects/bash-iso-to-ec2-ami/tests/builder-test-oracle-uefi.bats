@@ -74,7 +74,7 @@ oracle_fixture() {
             .media.sha256=$sha | .guest.source_archive.sha256=$ena
         ' "$profile" > "$profile.next"
     else
-        # Retain the v0.10 stock-ENA case mappings in an isolated legacy profile.
+        # Keep the kernel-provided ENA case mappings in an isolated profile.
         jq --arg sha "$digest" '
             .media.sha256=$sha
             | del(.guest.repository_updates,.guest.repository_ids,.guest.kernel_family,

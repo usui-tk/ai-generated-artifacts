@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.14.0
+readonly TOOL_VERSION=0.14.1
 
 usage() {
     cat <<'USAGE'

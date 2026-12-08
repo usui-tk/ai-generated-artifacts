@@ -40,7 +40,7 @@
         "test_aws_api_controls_error_format_without_changing_arguments",
         "test_conditional_write_competitor_requires_exact_head_and_releases_our_upload",
         "test_consistent_object_handles_old_head_output_without_checksum_type",
-        "test_default_s3_prefix_changes_only_for_new_runs",
+        "test_default_s3_prefix_rejects_a_journal_with_another_key",
         "test_explicit_custom_s3_prefix_is_preserved",
         "test_legacy_bios_tpm_is_rejected_before_aws_calls",
         "test_lost_completion_reconciles_without_another_upload",
@@ -53,7 +53,7 @@
         "test_register_permission_denial_prevents_mutation",
         "test_register_readback_rejects_missing_requested_metadata",
         "test_register_rejects_manifest_from_different_profile_before_aws_calls",
-        "test_register_resumes_legacy_saved_name_and_tags",
+        "test_register_resume_rejects_saved_name_or_tags_from_another_run",
         "test_s3_bucket_constraints_reject_invalid_names_before_aws_calls"
       ],
       "tier": "regression"
