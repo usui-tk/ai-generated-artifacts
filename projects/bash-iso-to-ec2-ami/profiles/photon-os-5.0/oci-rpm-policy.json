@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "profile_id": "photon-os/5.0",
+  "image": "docker.io/library/photon@sha256:9c69c85e441ee0192d5b0b1c3183d5595be655f3ecfff4fea5fc34a45513bfa7",
+  "inventory_sha256": "d310395f1f887fd1e4c5e7b066b7525668a90d27ca1620d2b206ed67d74d5a8c",
+  "inventory_rows": 40,
+  "repositories": [
+    "photon-release",
+    "photon-updates"
+  ],
+  "overrides": []
+}

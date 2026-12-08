@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "architecture": "linux/amd64",
+  "images": {
+    "azure-linux/4.0": {
+      "tag": "mcr.microsoft.com/azurelinux/core:4",
+      "image": "mcr.microsoft.com/azurelinux/core@sha256:96b2ae09f11833557569faaa75d4b8690eaaa08bc003298046785683418a1085",
+      "provenance": "https://mcr.microsoft.com/en-us/artifact/mar/azurelinux/core/tags"
+    },
+    "oracle-linux/10": {
+      "tag": "docker.io/library/oraclelinux:10",
+      "image": "docker.io/library/oraclelinux@sha256:24bacd7b2208d9390277f236843d9b552260ca129fbf314eacce264ad711fe99",
+      "provenance": "https://github.com/docker-library/repo-info/blob/master/repos/oraclelinux/tag-details.md"
+    }
+  }
+}

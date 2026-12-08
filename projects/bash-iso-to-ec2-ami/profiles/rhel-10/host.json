@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "rhel/10",
+  "name": "Red Hat Enterprise Linux 10",
+  "status": "candidate",
+  "os": {
+    "id": "rhel",
+    "version_major": "10",
+    "arch": "x86_64"
+  },
+  "package_manager": "dnf",
+  "packages": [
+    "bash",
+    "coreutils",
+    "findutils",
+    "grep",
+    "jq",
+    "python3",
+    "util-linux",
+    "qemu-kvm",
+    "qemu-img",
+    "edk2-ovmf",
+    "xorriso",
+    "libselinux-utils",
+    "policycoreutils",
+    "policycoreutils-python-utils",
+    "selinux-policy-targeted",
+    "awscli2"
+  ],
+  "optional_packages": [
+    "guestfs-tools",
+    "libguestfs",
+    "audit"
+  ],
+  "package_repositories": [
+    "BaseOS",
+    "AppStream",
+    "AWS RHUI counterparts when provided by image"
+  ],
+  "aws_cli": {
+    "strategy": "native-awscli2",
+    "package": "awscli2",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "alternate": {
+      "strategy": "aws-official-zip",
+      "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+    }
+  },
+  "paths": {
+    "qemu_system": [
+      "/usr/libexec/qemu-kvm",
+      "/usr/bin/qemu-system-x86_64"
+    ],
+    "ovmf_code": [
+      "/usr/share/edk2/ovmf/OVMF_CODE.fd"
+    ],
+    "ovmf_vars": [
+      "/usr/share/edk2/ovmf/OVMF_VARS.fd"
+    ]
+  },
+  "selinux": {
+    "required_mode": "enforcing",
+    "vendor_default_mode": "enforcing"
+  },
+  "guest_relabel_tools": {
+    "native_rpm": "guestfs-tools",
+    "preferred": "guest-native"
+  },
+  "notes": [
+    "Uses the standard RHEL 10 virtualization packages. BaseOS and AppStream require a subscription or EC2 RHUI access.",
+    "Red Hat lists creating L2 guests from a RHEL 10 L1 guest on a non-KVM L0 hypervisor such as AWS as untested. Verify nested KVM on EC2 before adoption.",
+    "Use /usr/libexec/qemu-kvm when the QEMU binary is unavailable on PATH.",
+    "The Red Hat instructions for RHEL 10 on AWS identify awscli2."
+  ],
+  "sources": [
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/configuring_and_managing_linux_virtual_machines/preparing-rhel-to-host-virtual-machines",
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/configuring_and_managing_linux_virtual_machines/creating-nested-virtual-machines",
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes",
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/package_manifest/index",
+    "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/deploying_and_managing_rhel_on_amazon_web_services/uploading-a-rhel-image-to-aws-by-using-cli"
+  ],
+  "nested_vendor_support": "aws-l0-not-tested-by-red-hat"
+}

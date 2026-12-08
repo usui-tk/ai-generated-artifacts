@@ -1,0 +1,70 @@
+{
+  "id": "azure-linux/4.0",
+  "media": {
+    "sha256": "0b2f198fe663ed2db07deacc103e70ffb6c90884f38c730346886c07d84d519e",
+    "source_url": "https://aka.ms/azurelinux-4-x86_64-iso",
+    "verification": {
+      "checksum_url": "https://aka.ms/azurelinux-4-x86_64-iso-checksum",
+      "signature_url": "https://aka.ms/azurelinux-4-x86_64-iso-checksum-signature",
+      "key_file": "azure-linux-4-signing-key.asc",
+      "key_fingerprint": "2BC94FFF7015A5F28F1537AD0CD9FED33135CE90",
+      "filename": "AzureLinux-4-x86_64.iso",
+      "size_bytes": 970665984
+    }
+  },
+  "vm": {
+    "machine": "q35",
+    "accelerator": "kvm",
+    "cpu": "host",
+    "vcpus": 2,
+    "memory_mib": 4096,
+    "disk_gib": 16,
+    "firmware": "uefi",
+    "disk_bus": "virtio",
+    "console": "serial",
+    "network": "none"
+  },
+  "installer": {
+    "mode": "interactive",
+    "automation": "automation.sh",
+    "kickstart_file": "azure-linux-4.ks"
+  },
+  "target": {
+    "architecture": "x86_64",
+    "boot_mode": "uefi",
+    "ena_required": true
+  },
+  "guest": {
+    "packages_file": "packages.txt",
+    "identity_id": "azurelinux",
+    "identity_version": "4.0",
+    "require_cloud_init": true,
+    "require_nitro_preflight": true,
+    "kernel_transition_script": "kernel_transition.py",
+    "repository_updates": true,
+    "repository_package_manager": "dnf5",
+    "oci_inventory_stage": "installer",
+    "preparation_assets": [
+      "grow-root.sh",
+      "iso-ami-grow-root.service"
+    ],
+    "repository_ids": ["isoami-azurelinux-base"],
+    "ena_provider": "dkms",
+    "aws_cli_zip": true,
+    "prepare_script": "prepare-guest.sh",
+    "ena_script": "ena.sh",
+    "source_archive": {
+      "version": "2.18.0",
+      "filename": "ena-2.18.0.tar.gz",
+      "sha256": "9e2c2f8debfcaca5076568d7bf0dcc9945a921339a9686b3a28e16e579e36571"
+    },
+    "ssm_agent": {
+      "verification": "signed-rpm",
+      "distribution": "amazon-linux",
+      "base_url": "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent",
+      "version": "3.3.5828.0",
+      "rpm_sha256": "83832f4ca851ff59117063436edbc647f81eeda4b501db83f11814a9cb07d736",
+      "signature_sha256": "1d653732d35d707be0b00bb762a4667a2d172cbe6519adb05a81a56adb1556ce"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Collect ISO-to-EC2 AMI evidence in a validation boot
+After=local-fs.target cloud-init-local.service amazon-ssm-agent.service systemd-user-sessions.service
+Before=serial-getty@ttyS0.service
+ConditionPathExists=/sys/class/dmi/id/product_serial
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/iso-ami/console-evidence.sh
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/ttyS0
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,88 @@
+{
+  "id": "photon-os/5.0",
+  "media": {
+    "variant": "minimal",
+    "sha256": "691d09eb61f8cad470f21c88287ff6b005c3be365c926a87577e714aee2d46bc",
+    "sha512": "85cddaa8da26c095cf55d3f22f0838ad5d9ae73aa476d0c5c8e54bfbfcb432deaf940733c2cb5af14d1e5b133da65c17f3f4e215bf381d5b8b411d548b66a463",
+    "source_url": "https://packages.broadcom.com/photon/5.0/GA/iso/photon-minimal-5.0-dde71ec57.x86_64.iso",
+    "verification": {
+      "format": "publisher-sha512",
+      "checksum_url": "https://github.com/vmware/photon/wiki/Downloading-Photon-OS#photon-os-50-ga-binaries",
+      "filename": "photon-minimal-5.0-dde71ec57.x86_64.iso",
+      "size_bytes": 563587072
+    },
+    "alternates": {
+      "full": {
+        "variant": "full",
+        "sha256": "98857f075c0d1bbb778a9a7ba1677a167b4340b0583793a3958bc938f968d0b5",
+        "sha512": "6a7a258399a258da742032987c043ab25503698d35edafaf1ae000f12127da1a161d8b84caa17fd8f23d129e81e1faa7ab087c20ab9229772a643f8f9475305f",
+        "source_url": "https://packages.broadcom.com/photon/5.0/GA/iso/photon-5.0-dde71ec57.x86_64.iso",
+        "verification": {
+          "format": "publisher-sha512",
+          "checksum_url": "https://github.com/vmware/photon/wiki/Downloading-Photon-OS#photon-os-50-ga-binaries",
+          "filename": "photon-5.0-dde71ec57.x86_64.iso",
+          "size_bytes": 4624398336
+        }
+      }
+    }
+  },
+  "vm": {
+    "machine": "q35",
+    "accelerator": "kvm",
+    "cpu": "host",
+    "vcpus": 2,
+    "memory_mib": 4096,
+    "disk_gib": 16,
+    "firmware": "uefi",
+    "disk_bus": "virtio",
+    "console": "serial",
+    "network": "none"
+  },
+  "installer": {
+    "mode": "interactive",
+    "automation": "automation.sh",
+    "kickstart_file": "kickstart.json",
+    "offline": true
+  },
+  "target": {
+    "architecture": "x86_64",
+    "boot_mode": "uefi",
+    "ena_required": true
+  },
+  "guest": {
+    "identity_id": "photon",
+    "identity_version": "5.0",
+    "require_boot_evidence": true,
+    "require_selinux_enforcing": false,
+    "require_cloud_init": true,
+    "ena_provider": "kbuild",
+    "aws_cli_zip": true,
+    "prepare_script": "prepare-guest.sh",
+    "repository_updates": true,
+    "repository_package_manager": "tdnf",
+    "oci_inventory_stage": "prepare",
+    "preparation_assets": [
+      "photon-repositories.repo",
+      "VMWARE-RPM-GPG-KEY-4096"
+    ],
+    "require_ena_load": true,
+    "repository_ids": [
+      "photon-release",
+      "photon-updates"
+    ],
+    "ena_script": "ena.sh",
+    "source_archive": {
+      "version": "2.18.0",
+      "filename": "ena-2.18.0.tar.gz",
+      "sha256": "9e2c2f8debfcaca5076568d7bf0dcc9945a921339a9686b3a28e16e579e36571"
+    },
+    "ssm_agent": {
+      "verification": "signed-rpm",
+      "distribution": "photon-os",
+      "base_url": "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent",
+      "version": "3.3.5828.0",
+      "rpm_sha256": "83832f4ca851ff59117063436edbc647f81eeda4b501db83f11814a9cb07d736",
+      "signature_sha256": "1d653732d35d707be0b00bb762a4667a2d172cbe6519adb05a81a56adb1556ce"
+    }
+  }
+}

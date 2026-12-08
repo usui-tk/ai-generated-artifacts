@@ -1,0 +1,44 @@
+# Oracle Linux 10.3 x86_64 bootstrap and production repository package roots.
+# Anaconda bootstraps from the verified DVD. The post-install stage upgrades
+# from official repositories and pins the latest matching UEK RPM set.
+binutils
+ca-certificates
+cloud-init
+cloud-utils-growpart
+dnf-plugins-core
+dosfstools
+dracut
+e2fsprogs
+efibootmgr
+elfutils-libelf-devel
+firewalld
+gcc
+gnupg2
+grubby
+grub2-efi-x64
+grub2-tools
+jq
+kernel
+kernel-core
+kernel-modules
+kernel-modules-core
+kernel-uek
+kernel-uek-core
+kernel-uek-devel
+kernel-uek-modules
+kernel-uek-modules-core
+kmod
+libselinux-utils
+make
+NetworkManager
+nvme-cli
+openssh-server
+openssl-devel
+policycoreutils
+python3-pyyaml
+rpm
+selinux-policy-targeted
+shim-x64
+sudo
+unzip
+util-linux

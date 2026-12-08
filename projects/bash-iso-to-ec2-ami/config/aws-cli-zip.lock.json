@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "version": "2.43.3",
+  "architecture": "x86_64",
+  "archive": {
+    "filename": "awscli-exe-linux-x86_64-2.43.3.zip",
+    "url": "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.3.zip",
+    "sha256": "9308a3d27aa5f34985ed59ff79bfd29b5378d407eee9d507f86e8f8da5a17919"
+  },
+  "signature": {
+    "filename": "awscli-exe-linux-x86_64-2.43.3.zip.sig",
+    "url": "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.3.zip.sig",
+    "sha256": "99b2e59b87c8cb5b36d7ebebc89d82f33e9311dffc5078828524c7c17c1819bc"
+  },
+  "signing_key": {
+    "filename": "aws-cli-signing-key.asc",
+    "fingerprint": "FB5DB77FD5C118B80511ADA8A6310ACC4672475C",
+    "bundled_sha256": "279541b6dd1c831a260ee0f9fb71d63bbcc14ebc4bf62c605336e86c11d4eefb",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html"
+  }
+}

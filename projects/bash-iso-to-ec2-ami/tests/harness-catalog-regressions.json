@@ -1,0 +1,398 @@
+{
+  "schema": 2,
+  "suites": {
+    "aws-test-cli.bats": {
+      "cases": [
+        "test_foreign_rpm_architecture_prevents_execution",
+        "test_missing_model_fields_block_readiness_and_leave_no_credentials",
+        "test_package_identity_mismatch_prevents_execution",
+        "test_package_integrity_mismatch_prevents_execution",
+        "test_runs_canonical_package_path",
+        "test_verify_actual_aws_detached_signature_when_fixtures_are_provided",
+        "test_verify_only_rejects_changed_input",
+        "test_version_output_must_match_package_version"
+      ],
+      "tier": "regression"
+    },
+    "aws-test-guest-tools.bats": {
+      "cases": [
+        "test_guest_aws_blocks_fallback_on_failed_native_install",
+        "test_guest_aws_blocks_fallback_on_invalid_metadata",
+        "test_guest_aws_blocks_fallback_on_repo_failure",
+        "test_guest_aws_downloads_pinned_amazon_linux_ssm_package_and_signature",
+        "test_guest_aws_downloads_pinned_oracle_linux_ssm_package_and_signature",
+        "test_guest_aws_falls_back_after_verified_repo_absence",
+        "test_guest_aws_promotes_latest_native_cli",
+        "test_guest_aws_rejects_mismatched_ssm_distribution_before_any_transaction",
+        "test_guest_aws_rejects_repo_outside_profile_before_any_transaction",
+        "test_guest_aws_rejects_tampered_ssm_signature",
+        "test_guest_aws_uses_profile_policy_without_a_known_profile_id",
+        "test_photon_tdnf_prefers_verified_native_aws_cli_v2",
+        "test_photon_tdnf_repo_failure_or_unapproved_candidates_block_aws_fallback",
+        "test_photon_tdnf_uses_zip_and_pinned_ssm_after_verified_repo_absence"
+      ],
+      "tier": "regression"
+    },
+    "aws-test-release.bats": {
+      "cases": [
+        "test_409_releases_journaled_attempt_before_reusing_key",
+        "test_ambiguous_initiation_does_not_reissue_or_abort_unowned_ids",
+        "test_aws_api_controls_error_format_without_changing_arguments",
+        "test_conditional_write_competitor_requires_exact_head_and_releases_our_upload",
+        "test_consistent_object_handles_old_head_output_without_checksum_type",
+        "test_default_s3_prefix_changes_only_for_new_runs",
+        "test_explicit_custom_s3_prefix_is_preserved",
+        "test_legacy_bios_tpm_is_rejected_before_aws_calls",
+        "test_lost_completion_reconciles_without_another_upload",
+        "test_mismatch_in_complete_object_keeps_import_unverified",
+        "test_mismatch_in_server_part_checksum_prevents_completion",
+        "test_multipart_two_part_retry_skips_journaled_verified_part",
+        "test_pinned_cli_errors_match_only_expected_operation_and_code",
+        "test_register_dry_run_zero_is_not_assumed_to_be_permission_success",
+        "test_register_permission_check_uses_identical_arguments_and_verifies_attributes",
+        "test_register_permission_denial_prevents_mutation",
+        "test_register_readback_rejects_missing_requested_metadata",
+        "test_register_rejects_manifest_from_different_profile_before_aws_calls",
+        "test_register_resumes_legacy_saved_name_and_tags",
+        "test_s3_bucket_constraints_reject_invalid_names_before_aws_calls"
+      ],
+      "tier": "regression"
+    },
+    "aws-test-smoke.bats": {
+      "cases": [
+        "test_ambiguous_send_persists_intent_and_reconciles_exact_command",
+        "test_approved_newer_agent_matches_online_and_probe_and_records_sealed_version",
+        "test_approved_update_must_be_newer_than_the_sealed_version",
+        "test_bad_driver_is_not_a_successful_guest_probe",
+        "test_duplicate_boot_id_blocks_second_slot",
+        "test_duplicate_instance_blocks_second_slot",
+        "test_foreign_profile_is_refused_before_launch",
+        "test_guest_metadata_id_must_match_the_launched_instance",
+        "test_managed_node_and_command_eventual_consistency",
+        "test_online_and_guest_agent_versions_must_agree",
+        "test_response_with_wrong_nonce_cannot_release",
+        "test_ssm_prepared_guest_cannot_skip_cloud_checks",
+        "test_two_distinct_launches_and_resume_without_resending",
+        "test_unapproved_newer_agent_blocks_before_run_command",
+        "test_unexpected_attached_profile_blocks_run_command",
+        "test_wrong_managed_node_version_blocks_run_command"
+      ],
+      "tier": "regression"
+    },
+    "aws-test-ssm-install.bats": {
+      "cases": [
+        "test_authentic_package_and_tampered_payload",
+        "test_digest_mismatch_prevents_key_processing",
+        "test_malformed_key_is_rejected",
+        "test_oracle_linux10_mode_rejects_modified_signature_before_rpm_transaction"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-automation.bats": {
+      "cases": [
+        "test_build_refuses_to_overwrite_a_preexisting_disk",
+        "test_build_registers_private_ami_from_one_invocation",
+        "test_build_rejects_duplicate_guest_proof",
+        "test_build_rejects_missing_guest_proof",
+        "test_build_rejects_profile_without_automation",
+        "test_build_requires_explicit_apply",
+        "test_build_resume_does_not_reinstall_or_register_again",
+        "test_build_retries_aws_import_without_reinstalling",
+        "test_build_retries_failed_export_without_rebooting",
+        "test_build_retries_guest_readiness_without_exporting_unready_disk",
+        "test_build_stops_on_failed_installer",
+        "test_builder_validates_repository_profile_capabilities_with_another_id"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-azure-repository.bats": {
+      "cases": [
+        "test_azure_repository_refuses_ambiguous_or_failed_resolution",
+        "test_azure_repository_rejects_missing_oci_candidate_before_install",
+        "test_azure_repository_resolves_exact_running_kernel_and_devel"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-host-guest.bats": {
+      "cases": [
+        "test_al2023_requires_native_aws_cli_package_if_no_alternate",
+        "test_aws_v1_does_not_meet_host_check",
+        "test_bad_iso_hash",
+        "test_bios_profile_rejects_blank_justification",
+        "test_bios_profile_requires_agreeing_target_firmware",
+        "test_bios_profile_requires_justification",
+        "test_el10_rejects_unmanaged_external_v2",
+        "test_enabled_ssm_kit_stages_all_inputs_and_script",
+        "test_enabled_ssm_requires_fresh_enabled_and_active_service",
+        "test_export_requires_fresh_evidence",
+        "test_generic_plan",
+        "test_guest_reports_selinux_observations",
+        "test_help",
+        "test_host_check_reports_actual_repository_network_support",
+        "test_host_plans_are_read_only_and_distro_specific",
+        "test_host_profile_cannot_escape_root",
+        "test_host_profile_listing",
+        "test_iso_bytes_are_verified_against_config",
+        "test_kit_includes_shared_ena_helper_with_profile_pin",
+        "test_kit_rejects_modified_ssm_signature_before_xorriso",
+        "test_kit_stages_opt_in_cli_zip_with_bundled_key",
+        "test_malformed_config",
+        "test_matching_enforcing_host_passes_check",
+        "test_missing_config",
+        "test_missing_profile_rpm_blocks_host_check",
+        "test_permissive_selinux_blocks_build_steps",
+        "test_profile_cannot_escape_root",
+        "test_publish_requires_apply",
+        "test_recognizes_rhel_family_and_explicit_preview",
+        "test_rpm_inputs_are_bound_to_run",
+        "test_run_id_cannot_escape_root",
+        "test_smoke_requires_apply",
+        "test_stream_optimized_not_available_is_reported_and_blocks_export",
+        "test_uefi_profile_rejects_bios_config_override",
+        "test_unavailable_selinux_blocks_install",
+        "test_unknown_command",
+        "test_unknown_host_profile",
+        "test_unknown_profile",
+        "test_unprivileged_range_for_bootstrap_ssh_port",
+        "test_unselected_host_allows_planning_only",
+        "test_valid_explicit_bios_profile_works_without_ovmf",
+        "test_wrong_host_id_is_rejected_before_writing"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-lifecycle.bats": {
+      "cases": [
+        "test_bios_target_requires_justification_in_backend",
+        "test_complete_simulated_uefi_workflow_and_proof_gates",
+        "test_existing_export_remains_same_on_retry",
+        "test_existing_tampered_export_is_rejected",
+        "test_explicit_bios_simulated_workflow_keeps_uefi_assets_out",
+        "test_explicit_bios_target_carries_boot_mode_in_manifest",
+        "test_export_rejects_backing_file",
+        "test_export_rejects_conversion_failure",
+        "test_export_rejects_corrupt_input",
+        "test_export_rejects_different_logical_blocks",
+        "test_export_rejects_wrong_vmdk_size",
+        "test_export_rejects_wrong_vmdk_subformat",
+        "test_export_verified_stream_optimized_vmdk",
+        "test_install_and_fresh_boot_have_distinct_devices",
+        "test_legacy_bios_target_is_rejected_for_uefi_profile",
+        "test_publish_accepts_bucket_with_no_policy_and_public_access_block",
+        "test_publish_blocks_import_when_s3_checksum_does_not_match",
+        "test_publish_private_ami_with_explicit_bios_profile",
+        "test_publish_rejects_ami_that_is_not_private",
+        "test_publish_rejects_bios_artifact_for_uefi_profile",
+        "test_publish_rejects_bios_profile_without_justification",
+        "test_publish_rejects_changed_accepted_guest_evidence",
+        "test_publish_rejects_insufficient_bucket_public_access_block",
+        "test_publish_rejects_missing_ena_readiness",
+        "test_publish_rejects_modified_artifact",
+        "test_publish_rejects_policy_status_access_denied",
+        "test_publish_rejects_public_bucket_policy",
+        "test_publish_rejects_wrong_account",
+        "test_publish_reports_snapshot_service_failure",
+        "test_publish_success_and_repeat_without_duplicates",
+        "test_register_requires_dry_run_permission",
+        "test_run_cannot_switch_build_host_profiles",
+        "test_smoke_is_idempotent_and_stops_at_control_plane_evidence",
+        "test_snapshot_tag_permission_and_ancestry_before_registration",
+        "test_tcg_requires_explicit_authorization"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-oracle-repository.bats": {
+      "cases": [
+        "test_oracle_packages_only_preserves_container_boot_namespace",
+        "test_oracle_repositories_refuse_missing_oci_install_proof",
+        "test_oracle_repositories_reject_rhck_candidate_or_missing_uek_devel",
+        "test_oracle_repositories_select_matching_uek_and_exact_efi_default",
+        "test_oracle_repositories_stop_before_install_if_metadata_unavailable"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-oracle-uefi.bats": {
+      "cases": [
+        "test_oracle_build_only_exports_verified_uefi_nvme_image_without_aws",
+        "test_oracle_build_only_requires_kvm_access",
+        "test_oracle_build_registers_private_uefi_ami",
+        "test_oracle_build_rejects_changed_installation_iso",
+        "test_oracle_build_rejects_wrong_guest_release",
+        "test_oracle_build_requires_nvme_root_and_selinux_enforcing",
+        "test_oracle_build_requires_packaged_ena_proof",
+        "test_oracle_build_resumes_local_checkpoint_and_publishes",
+        "test_oracle_collector_rejects_changed_live_oci_rpm_inventory",
+        "test_oracle_collector_rejects_unverified_ena_modules",
+        "test_oracle_collector_verifies_stock_ena_rpm_digest",
+        "test_oracle_installer_rejects_incomplete_offline_iso",
+        "test_oracle_local_retry_rejects_changed_sealed_vmdk",
+        "test_oracle_online_build_accepts_uek_with_official_tools_and_offline_verification",
+        "test_oracle_online_build_rejects_wrong_kernel_repo_or_ssm_proof",
+        "test_oracle_publish_reuses_sealed_build_only_artifact",
+        "test_repository_network_negotiates_passt_slirp_or_blocked"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-photon-iso.bats": {
+      "cases": [
+        "test_photon_declared_unpinned_iso_digest_fails_before_side_effects",
+        "test_photon_exact_full_iso_can_be_selected_by_pinned_sha256",
+        "test_photon_minimal_iso_build_seals_disk_after_offline_install_and_nvme_proof",
+        "test_photon_publish_registers_private_uefi_ebs_ami_after_guest_proof",
+        "test_photon_publisher_sha512_is_required_even_when_sha256_matches",
+        "test_photon_stop_before_export_when_ena_did_not_load",
+        "test_photon_stop_before_export_when_oci_inventory_evidence_differs"
+      ],
+      "tier": "regression"
+    },
+    "disk-test-source-intake.bats": {
+      "cases": [
+        "test_existing_output_is_never_replaced",
+        "test_extra_archive_member_is_rejected",
+        "test_mismatched_archive_hash_stops_before_parsing_or_qemu",
+        "test_non_regular_member_is_rejected",
+        "test_qcow2_with_backing_file_cannot_publish_diagnostic_receipt",
+        "test_raw_comparison_failure_preserves_no_partial_output",
+        "test_symlink_source_is_rejected",
+        "test_unpinned_archive_size_stops_before_qemu",
+        "test_unsafe_member_path_is_rejected_even_with_matching_archive_hash",
+        "test_verified_raw_intake_records_diagnostic_receipt_only"
+      ],
+      "tier": "regression"
+    },
+    "ena-test-guest.bats": {
+      "cases": [
+        "test_effective_module_from_outside_target_updates_rejected",
+        "test_empty_or_malformed_crc_dump_rejected",
+        "test_full_abi_and_provenance_emit_evidence",
+        "test_missing_kernel_symbol_evidence_rejected",
+        "test_module_with_same_release_and_different_vermagic_flags_rejected",
+        "test_required_symbol_absent_rejected",
+        "test_required_symbol_crc_mismatch_rejected",
+        "test_tampered_effective_module_rejected",
+        "test_wrong_ena_version_rejected",
+        "test_wrong_exact_target_headers_rejected",
+        "test_native_ena_requires_proven_build_and_exact_initramfs_bytes",
+        "test_native_ena_rejects_stock_or_dkms_fallback",
+        "test_native_ena_rejects_wrong_source_provenance",
+        "test_native_ena_rejects_initramfs_driver_mismatch_or_duplicate"
+      ],
+      "tier": "regression"
+    },
+    "harness-test-gate.bats": {
+      "cases": [
+        "test_broken_bats_version_command_fails_even_in_exploratory_mode",
+        "test_duplicate_case_fails",
+        "test_exact_suite_passes_and_retains_fresh_reports",
+        "test_failure_propagates_with_counted_passes",
+        "test_junit_counts_cannot_hide_failures",
+        "test_malformed_junit_fails",
+        "test_missing_bats_skips_and_strict_rejects_skip",
+        "test_missing_report_cannot_reuse_an_earlier_success",
+        "test_partial_suite_fails_even_when_bats_returns_success",
+        "test_report_location_inside_checkout_is_rejected_through_symlink",
+        "test_report_location_other_project_is_rejected_in_git_checkout",
+        "test_regression_inventory_rejects_duplicate_case_ids",
+        "test_runner_error_with_pass_report_fails",
+        "test_skip_survives_aggregation_and_strict_rejects_it",
+        "test_tap_and_junit_must_agree",
+        "test_truncated_tap_fails",
+        "test_unexpected_case_fails",
+        "test_wrong_bats_version_skips_and_strict_rejects_skip",
+        "test_zero_cases_fail"
+      ],
+      "tier": "harness-gate"
+    },
+    "linux-test-azure-root-growth.bats": {
+      "cases": [
+        "test_azure_root_grows_gpt_pv_lv_and_ext4_in_order",
+        "test_azure_root_refuses_lvm_changes_if_partition_growth_fails",
+        "test_azure_root_rejects_different_root_multiple_pvs_and_nonfinal_partition",
+        "test_azure_root_retries_ext4_after_partition_and_lv_already_grew",
+        "test_azure_root_skips_validation_and_preparation_boots"
+      ],
+      "tier": "regression"
+    },
+    "media-test-production.bats": {
+      "cases": [
+        "test_bootstrap_port_is_local_and_only_attached_to_mutable_boot",
+        "test_cached_iso_is_reused_only_if_identical",
+        "test_heartbeat_preserves_foreground_failure_and_stops",
+        "test_measured_minimum_rejects_low_space_and_reference_is_advisory",
+        "test_metalink_discovers_vendor_link_on_final_response",
+        "test_metalink_falls_back_when_mirror_data_cannot_verify",
+        "test_metalink_ignores_untrusted_or_mismatched_descriptors",
+        "test_metalink_never_runs_before_a_verified_vendor_checksum",
+        "test_metalink_prefers_ranked_verified_https_mirror",
+        "test_metalink_supports_legacy_v3_descriptors",
+        "test_network_flow_verifies_before_atomic_publish",
+        "test_oracle_signed_checksum_rejects_tampering_and_a_different_pin",
+        "test_oracle_signed_checksum_selects_the_pinned_full_dvd",
+        "test_publisher_sha512_metalink_supports_sha512_and_rejects_conflicts",
+        "test_publisher_sha512_rejects_external_inputs_and_missing_variants",
+        "test_publisher_sha512_reports_primary_and_explicit_iso_variants",
+        "test_publisher_sha512_requires_both_pins_and_exact_size",
+        "test_real_seed_creation_and_no_clobber",
+        "test_rejects_bad_signature_before_accepting_a_cached_iso",
+        "test_rejects_changed_vendor_pin_even_if_signed",
+        "test_rejects_duplicate_filename_and_key_mismatch",
+        "test_rejects_unapproved_protocol_and_an_output_symlink",
+        "test_signed_metadata_can_be_checked_without_an_iso"
+      ],
+      "tier": "regression"
+    },
+    "nitro-test-preflight.bats": {
+      "cases": [
+        "test_candidate_preserves_old_serial_entry_and_sets_exact_target",
+        "test_checkpoint_records_existing_choice_without_boot_mutation",
+        "test_commit_fails_if_kernel_or_old_fallback_was_modified",
+        "test_confirm_requires_actual_selected_kernel_and_refreshes_evidence",
+        "test_factory_grub_and_builtin_nvme_ready",
+        "test_fstab_rejects_unstable_secondary_disk_even_if_root_matches",
+        "test_initramfs_ena_must_match_effective_bytes",
+        "test_kernel_transition_uses_python_39_apis_for_os_identity_and_digest",
+        "test_modular_nvme_only_uses_the_target_release",
+        "test_offline_cli_requires_explicit_release_and_reports_exit_status",
+        "test_rejects_dynamic_boot_default_or_disagreeing_esp",
+        "test_root_and_serial_checks_fail_closed",
+        "test_stage_without_valid_target_does_not_change_grub_or_record_state",
+        "test_staging_requires_checkpoint_and_refuses_external_boot_edits",
+        "test_verify_targets_again_before_commit_or_rollback"
+      ],
+      "tier": "regression"
+    },
+    "oci-test-matrix.bats": {
+      "cases": [
+        "test_discovery_only_lists_unlocked_metadata_as_candidate",
+        "test_equivalent_run_reuses_prior_pass_but_new_source_or_host_does_not",
+        "test_invalid_component_evidence_cannot_be_sealed",
+        "test_invalid_host_cannot_claim_qualification",
+        "test_inventory_has_six_host_profiles_and_four_admitted_cases",
+        "test_later_actual_failure_suppresses_reuse",
+        "test_merge_idempotent_and_report_without_oci",
+        "test_merge_rechecks_reuse_after_intervening_failure",
+        "test_parallel_merges_preserve_both_runs",
+        "test_reuse_must_reference_valid_evidence",
+        "test_symlink_evidence_is_rejected",
+        "test_tampered_log_rejects_whole_merge",
+        "test_unverified_host_candidate_is_recorded_as_blocked",
+        "test_online_guest_images_are_pinned_to_vendor_amd64_manifests",
+        "test_online_guest_report_keeps_a_missing_runtime_blocked"
+      ],
+      "tier": "regression"
+    },
+    "oci-test-rpm-policy.bats": {
+      "cases": [
+        "test_oci_rpm_plan_binds_oracle_inventory_to_official_digest",
+        "test_oci_rpm_plan_maps_azure_container_identity_to_vm_packages",
+        "test_oci_rpm_plan_rejects_profile_digest_count_or_malformed_rows",
+        "test_oci_rpm_rejects_missing_candidate_and_unapproved_repo",
+        "test_oci_rpm_rejects_source_version_downgrade",
+        "test_oci_rpm_rejects_wrong_name_arch_malformed_and_conflicting_candidates",
+        "test_oci_rpm_resolves_only_exact_approved_candidates",
+        "test_oci_rpm_verify_binds_resolved_nevra_and_explains_all_rows",
+        "test_oci_rpm_verify_rejects_missing_wrong_version_or_leftover_replaced_package"
+      ],
+      "tier": "regression"
+    }
+  }
+}

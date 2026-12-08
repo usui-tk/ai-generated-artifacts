@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "profile_id": "oracle-linux/10",
+  "image": "docker.io/library/oraclelinux@sha256:24bacd7b2208d9390277f236843d9b552260ca129fbf314eacce264ad711fe99",
+  "inventory_sha256": "9e36a092415c53469b47b6673cf0c43e9d1ca9c3731cf5eb73bd82aee94c2a3f",
+  "inventory_rows": 167,
+  "repositories": [
+    "isoami-ol10-baseos",
+    "isoami-ol10-appstream",
+    "isoami-ol10-uekr8"
+  ],
+  "overrides": []
+}

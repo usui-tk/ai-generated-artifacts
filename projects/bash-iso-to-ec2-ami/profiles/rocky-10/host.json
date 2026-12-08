@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "rocky/10",
+  "name": "Rocky Linux 10",
+  "status": "candidate",
+  "os": {
+    "id": "rocky",
+    "version_major": "10",
+    "arch": "x86_64"
+  },
+  "package_manager": "dnf",
+  "packages": [
+    "bash",
+    "coreutils",
+    "findutils",
+    "grep",
+    "jq",
+    "python3",
+    "util-linux",
+    "qemu-kvm",
+    "qemu-img",
+    "edk2-ovmf",
+    "xorriso",
+    "libselinux-utils",
+    "policycoreutils",
+    "policycoreutils-python-utils",
+    "selinux-policy-targeted",
+    "awscli2"
+  ],
+  "optional_packages": [
+    "guestfs-tools",
+    "libguestfs",
+    "audit"
+  ],
+  "package_repositories": [
+    "baseos",
+    "appstream"
+  ],
+  "aws_cli": {
+    "strategy": "native-awscli2",
+    "package": "awscli2",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "catalog_reference": "2.40.0-1.el10_3",
+    "alternate": {
+      "strategy": "aws-official-zip",
+      "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+    }
+  },
+  "paths": {
+    "qemu_system": [
+      "/usr/libexec/qemu-kvm",
+      "/usr/bin/qemu-system-x86_64"
+    ],
+    "ovmf_code": [
+      "/usr/share/edk2/ovmf/OVMF_CODE.fd"
+    ],
+    "ovmf_vars": [
+      "/usr/share/edk2/ovmf/OVMF_VARS.fd"
+    ]
+  },
+  "selinux": {
+    "required_mode": "enforcing",
+    "vendor_default_mode": "enforcing"
+  },
+  "guest_relabel_tools": {
+    "native_rpm": "guestfs-tools",
+    "preferred": "guest-native"
+  },
+  "notes": [
+    "Uses the standard BaseOS and AppStream repositories. The package index lists awscli2 in Rocky Linux 10.3 x86_64 AppStream.",
+    "Nested KVM on EC2 Nitro and installer ISO boot under SELinux Enforcing remain unverified."
+  ],
+  "sources": [
+    "https://docs.rockylinux.org/latest/guides/virtualization/libvirt-rocky/",
+    "https://dl.rockylinux.org/pub/rocky/10.3/AppStream/x86_64/os/repodata/repomd.xml",
+    "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes",
+    "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "https://docs.rockylinux.org/10/guides/security/learning_selinux/"
+  ],
+  "catalog_evidence": {
+    "reference_release": "10.3"
+  }
+}

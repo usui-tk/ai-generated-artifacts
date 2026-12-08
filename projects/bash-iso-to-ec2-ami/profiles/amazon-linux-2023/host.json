@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "id": "amazon-linux/2023",
+  "name": "Amazon Linux 2023",
+  "status": "candidate",
+  "os": {
+    "id": "amzn",
+    "version_major": "2023",
+    "arch": "x86_64"
+  },
+  "package_manager": "dnf",
+  "packages": [
+    "bash",
+    "coreutils",
+    "findutils",
+    "grep",
+    "jq",
+    "python3",
+    "util-linux",
+    "qemu-kvm",
+    "qemu-img",
+    "passt",
+    "edk2-ovmf",
+    "xorriso",
+    "libselinux-utils",
+    "policycoreutils",
+    "policycoreutils-python-utils",
+    "selinux-policy-targeted",
+    "awscli-2"
+  ],
+  "optional_packages": [
+    "audit"
+  ],
+  "package_repositories": [
+    "amazonlinux"
+  ],
+  "aws_cli": {
+    "strategy": "native-awscli2",
+    "package": "awscli-2",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "catalog_reference": "2.38.0-1.amzn2023.0.1"
+  },
+  "paths": {
+    "qemu_system": [
+      "/usr/bin/qemu-system-x86_64",
+      "/usr/bin/qemu-kvm"
+    ],
+    "ovmf_code": [
+      "/usr/share/edk2/ovmf/OVMF_CODE.fd",
+      "/usr/share/OVMF/OVMF_CODE.fd"
+    ],
+    "ovmf_vars": [
+      "/usr/share/edk2/ovmf/OVMF_VARS.fd",
+      "/usr/share/OVMF/OVMF_VARS.fd"
+    ]
+  },
+  "selinux": {
+    "required_mode": "enforcing",
+    "vendor_default_mode": "permissive"
+  },
+  "guest_relabel_tools": {
+    "native_rpm": null,
+    "preferred": "guest-native"
+  },
+  "notes": [
+    "Uses the standard Amazon Linux repositories. The AWS CLI v2 RPM is named awscli-2.",
+    "SELinux defaults to Permissive. Follow the OS instructions to enable Enforcing mode, then verify it with getenforce after reboot.",
+    "The standard AWS virtualization stack lacks libguestfs. Use guest-side SELinux relabeling."
+  ],
+  "sources": [
+    "https://docs.aws.amazon.com/linux/al2023/ug/virtualization-getting-started.html",
+    "https://docs.aws.amazon.com/linux/al2023/ug/virtualization.html",
+    "https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html",
+    "https://docs.aws.amazon.com/linux/al2023/release-notes/all-packages-AL2023.12.html",
+    "https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes-2023.12.20261204.html"
+  ],
+  "catalog_evidence": {
+    "reference_release": "2023.12.20261204"
+  }
+}

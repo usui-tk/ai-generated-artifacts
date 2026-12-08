@@ -1,0 +1,72 @@
+{
+  "id": "oracle-linux/10",
+  "media": {
+    "sha256": "0f2c871bb0499c1ebd051a1111064c727bda58d1116418c475ecc5b4f8257ab3",
+    "source_url": "https://yum.oracle.com/ISOS/OracleLinux/OL10/u3/x86_64/OracleLinux-R10-U3-x86_64-dvd.iso",
+    "verification": {
+      "format": "clearsigned",
+      "checksum_url": "https://linux.oracle.com/security/gpg/checksum/OracleLinux-R10-U3-Server-x86_64.checksum",
+      "key_file": "oracle-linux-10-signing-key.asc",
+      "key_fingerprint": "3E6D826D3FBAB389C2F38E34BC4D06A08D8B756F",
+      "filename": "OracleLinux-R10-U3-x86_64-dvd.iso",
+      "max_size_bytes": 21474836480
+    }
+  },
+  "vm": {
+    "machine": "q35",
+    "accelerator": "kvm",
+    "cpu": "host",
+    "vcpus": 2,
+    "memory_mib": 4096,
+    "disk_gib": 16,
+    "firmware": "uefi",
+    "disk_bus": "virtio",
+    "console": "serial",
+    "network": "none"
+  },
+  "installer": {
+    "mode": "interactive",
+    "automation": "automation.sh",
+    "kickstart_file": "oracle-linux-10.ks"
+  },
+  "target": {
+    "architecture": "x86_64",
+    "boot_mode": "uefi",
+    "ena_required": true
+  },
+  "guest": {
+    "identity_id": "ol",
+    "identity_version": "10.3",
+    "require_boot_evidence": true,
+    "require_selinux_enforcing": true,
+    "require_cloud_init": true,
+    "ena_provider": "kbuild",
+    "aws_cli_zip": true,
+    "prepare_script": "prepare-guest.sh",
+    "repository_updates": true,
+    "repository_package_manager": "dnf",
+    "oci_inventory_stage": "installer",
+    "kernel_release_pattern": "^6[.]12[.][0-9]+-[0-9]+([.][0-9]+)+[.]el10uek[.]x86_64$",
+    "kernel_update_package": "kernel-uek-core",
+    "repository_ids": [
+      "isoami-ol10-baseos",
+      "isoami-ol10-appstream",
+      "isoami-ol10-uekr8"
+    ],
+    "kernel_family": "uek8",
+    "ena_script": "ena.sh",
+    "source_archive": {
+      "version": "2.18.0",
+      "filename": "ena-2.18.0.tar.gz",
+      "sha256": "9e2c2f8debfcaca5076568d7bf0dcc9945a921339a9686b3a28e16e579e36571"
+    },
+    "ssm_agent": {
+      "verification": "oracle-linux10-detached",
+      "distribution": "oracle-linux",
+      "base_url": "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent",
+      "version": "3.3.5828.0",
+      "rpm_sha256": "83832f4ca851ff59117063436edbc647f81eeda4b501db83f11814a9cb07d736",
+      "signature_sha256": "1d653732d35d707be0b00bb762a4667a2d172cbe6519adb05a81a56adb1556ce"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# Keep the project-specific shell, installer, service, and OCI inputs in LF format.
+*.bats          text eol=lf
+*.ks            text eol=lf
+*.service       text eol=lf
+*.containerfile text eol=lf
+
+# Preserve the inventory digest inputs and the published armored fixtures.
+*.tsv           text eol=lf
+*.asc           text eol=lf

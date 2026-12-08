@@ -1,0 +1,1473 @@
+{
+  "cases": {
+    "al2023-awscli": {
+      "rpms/awscli-2-2.38.0-1.amzn2023.0.1.noarch.rpm": {
+        "sha256": "19e403d21a269b9d306bab386d591f4c4c234f4c38e0965a0b030a2a359dd626",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/19e403d21a269b9d306bab386d591f4c4c234f4c38e0965a0b030a2a359dd626/awscli-2-2.38.0-1.amzn2023.0.1.noarch.rpm"
+      },
+      "rpms/jq-1.8.1-60.amzn2023.x86_64.rpm": {
+        "sha256": "be649633b3d94a464761d36ec0e39f96fe90a71cac7a9783fb95467c0d171f1a",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/be649633b3d94a464761d36ec0e39f96fe90a71cac7a9783fb95467c0d171f1a/jq-1.8.1-60.amzn2023.x86_64.rpm"
+      },
+      "rpms/oniguruma-6.9.7.1-1.amzn2023.0.2.x86_64.rpm": {
+        "sha256": "37afc42e5e5c94f34d7b0f4efc1e7f5bd68b49b1eca42bb4cf9b69e53cbdadd7",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/37afc42e5e5c94f34d7b0f4efc1e7f5bd68b49b1eca42bb4cf9b69e53cbdadd7/oniguruma-6.9.7.1-1.amzn2023.0.2.x86_64.rpm"
+      },
+      "rpms/python3-awscrt-0.37.0-1.amzn2023.0.1.x86_64.rpm": {
+        "sha256": "6ed221b417a8b0962be1ca8bd713b924097fe8a54bace35bef5dad4b88f4bb9a",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/6ed221b417a8b0962be1ca8bd713b924097fe8a54bace35bef5dad4b88f4bb9a/python3-awscrt-0.37.0-1.amzn2023.0.1.x86_64.rpm"
+      },
+      "rpms/python3-colorama-0.4.4-2.amzn2023.0.2.noarch.rpm": {
+        "sha256": "1935c9e1fb68627342283112905d8ed05a851447671c48c6dbcc5a57db2dfd34",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/1935c9e1fb68627342283112905d8ed05a851447671c48c6dbcc5a57db2dfd34/python3-colorama-0.4.4-2.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-dateutil-2.8.1-3.amzn2023.0.2.noarch.rpm": {
+        "sha256": "6320c75545aa25901a7de2768acb05c3ac974219c2cc1fa93174863728433325",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/6320c75545aa25901a7de2768acb05c3ac974219c2cc1fa93174863728433325/python3-dateutil-2.8.1-3.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-distro-1.5.0-5.amzn2023.0.2.noarch.rpm": {
+        "sha256": "0cde2deae6a92d346f6c8984bda812289e322273a01834bbd6133b69c54e7979",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/0cde2deae6a92d346f6c8984bda812289e322273a01834bbd6133b69c54e7979/python3-distro-1.5.0-5.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-docutils-0.16-4.amzn2023.0.2.noarch.rpm": {
+        "sha256": "a29784a7a35c99893a1e0a05ebc1d82c0b02d9cebfef290a361772bac11eaca0",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/a29784a7a35c99893a1e0a05ebc1d82c0b02d9cebfef290a361772bac11eaca0/python3-docutils-0.16-4.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-idna-2.10-3.amzn2023.0.4.noarch.rpm": {
+        "sha256": "5096d02dddc8c4e9e1ac9db265c7f3182de139af4b687bda3161ec134c30ddcf",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/5096d02dddc8c4e9e1ac9db265c7f3182de139af4b687bda3161ec134c30ddcf/python3-idna-2.10-3.amzn2023.0.4.noarch.rpm"
+      },
+      "rpms/python3-jmespath-0.10.0-1.amzn2023.0.3.noarch.rpm": {
+        "sha256": "063b6413ff094888d817113360332f7e68fadda36767fcf40de0d99c07fbabaa",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/063b6413ff094888d817113360332f7e68fadda36767fcf40de0d99c07fbabaa/python3-jmespath-0.10.0-1.amzn2023.0.3.noarch.rpm"
+      },
+      "rpms/python3-prompt-toolkit-3.0.24-1.amzn2023.0.2.noarch.rpm": {
+        "sha256": "2e2af75516c9fdc6621f181c72f4440f55375ccc146fa1a59c7a8c40f92beb6b",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/2e2af75516c9fdc6621f181c72f4440f55375ccc146fa1a59c7a8c40f92beb6b/python3-prompt-toolkit-3.0.24-1.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-pysocks-1.7.1-8.amzn2023.0.2.noarch.rpm": {
+        "sha256": "9a1966b568fe6bf260e8ce0f6a06e48d4f456fca7d650f0f7b3ec43a8bdeb65d",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/9a1966b568fe6bf260e8ce0f6a06e48d4f456fca7d650f0f7b3ec43a8bdeb65d/python3-pysocks-1.7.1-8.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-ruamel-yaml-0.16.6-5.amzn2023.0.2.x86_64.rpm": {
+        "sha256": "dc518f7c0502effcaeb7062feee9ceab48e75b692ae0bf31b07bab7cf5a929a6",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/dc518f7c0502effcaeb7062feee9ceab48e75b692ae0bf31b07bab7cf5a929a6/python3-ruamel-yaml-0.16.6-5.amzn2023.0.2.x86_64.rpm"
+      },
+      "rpms/python3-ruamel-yaml-clib-0.1.2-6.amzn2023.0.2.x86_64.rpm": {
+        "sha256": "b1edf8e871dead221c84b8f6c00607613b7ce5b5aeeeeecbc91aba33066c66e6",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/b1edf8e871dead221c84b8f6c00607613b7ce5b5aeeeeecbc91aba33066c66e6/python3-ruamel-yaml-clib-0.1.2-6.amzn2023.0.2.x86_64.rpm"
+      },
+      "rpms/python3-setuptools-59.6.0-2.amzn2023.0.6.noarch.rpm": {
+        "sha256": "ab7d6b19735439ed54ed4248846bfe0937872bdad7906c54d70e04b7353a8228",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/ab7d6b19735439ed54ed4248846bfe0937872bdad7906c54d70e04b7353a8228/python3-setuptools-59.6.0-2.amzn2023.0.6.noarch.rpm"
+      },
+      "rpms/python3-six-1.15.0-5.amzn2023.0.2.noarch.rpm": {
+        "sha256": "f7d61fdc242df2763b13049083dbd93453e43c2bf209c6e3f61a1ed9cd4768d3",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/f7d61fdc242df2763b13049083dbd93453e43c2bf209c6e3f61a1ed9cd4768d3/python3-six-1.15.0-5.amzn2023.0.2.noarch.rpm"
+      },
+      "rpms/python3-urllib3-1.25.10-5.amzn2023.0.9.noarch.rpm": {
+        "sha256": "8184e8b9ff6cba945f06b41b172239d12f8dd8521556a419aee8b59b03922a44",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/8184e8b9ff6cba945f06b41b172239d12f8dd8521556a419aee8b59b03922a44/python3-urllib3-1.25.10-5.amzn2023.0.9.noarch.rpm"
+      },
+      "rpms/python3-wcwidth-0.2.5-3.amzn2023.0.2.noarch.rpm": {
+        "sha256": "00df8b67abfc6d8027626eb5f3e869604464fc959d2a7650a7ce0ef88f1cbd67",
+        "url": "https://cdn.amazonlinux.com/al2023/blobstore/00df8b67abfc6d8027626eb5f3e869604464fc959d2a7650a7ce0ef88f1cbd67/python3-wcwidth-0.2.5-3.amzn2023.0.2.noarch.rpm"
+      },
+      "vendor-rpm-key.asc": {
+        "key": "fixtures/aws-key-al2023.asc",
+        "sha256": "664b632018bd84f9b249be7bd26937c560edb2f2bfc0cbc01ec5a7b4e06aad56"
+      }
+    },
+    "azure4-ena-6.18.62": {
+      "ena-2.18.0.tar.gz": {
+        "sha256": "9e2c2f8debfcaca5076568d7bf0dcc9945a921339a9686b3a28e16e579e36571",
+        "url": "https://codeload.github.com/amzn/amzn-drivers/legacy.tar.gz/1102a84c7aa7b5baff60c970d21f611cc20591b4"
+      },
+      "rpms/authselect-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "f03b850d5ba9c81f6806832f7cf32a1b6871e5caa7e74ecefb990cd381155c8a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/authselect-libs-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "fb38a3f4f4adbe76aefde785423d29ccc3e7a9150c122b4d5c95b4f1ae74874a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-libs-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/binutils-2.45.1-9.azl4.x86_64.rpm": {
+        "sha256": "c99d86003d96cd5109252652a77cb4ee6b490f69c93cbc4ea0fce380f96195cb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/b/binutils-2.45.1-9.azl4.x86_64.rpm"
+      },
+      "rpms/bison-3.8.2-14.azl4.x86_64.rpm": {
+        "sha256": "a602e1d255592689223413372de5a4acddfdcc1ecaa5277950449502a848f8bf",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/b/bison-3.8.2-14.azl4.x86_64.rpm"
+      },
+      "rpms/cmake-filesystem-3.31.11-1.azl4.x86_64.rpm": {
+        "sha256": "5b803a823c3934f43482b8c9c9ce751153804810636443942205665b5f804573",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cmake-filesystem-3.31.11-1.azl4.x86_64.rpm"
+      },
+      "rpms/cpio-2.15-10.azl4.x86_64.rpm": {
+        "sha256": "47c8baeacc78880b0aea3f76494adb3e78d06d813c04acebec45de31c7677bc7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cpio-2.15-10.azl4.x86_64.rpm"
+      },
+      "rpms/cpp-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "44eb572582537adb2d8daafee9b7f47af8b7578a3483f244671b770070b175ce",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cpp-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/cracklib-2.10.3-2.azl4.x86_64.rpm": {
+        "sha256": "93e24ea48496706b459c39b936ac4f45e409b086b8eb5527c6895726e31fd3a7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cracklib-2.10.3-2.azl4.x86_64.rpm"
+      },
+      "rpms/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm": {
+        "sha256": "174204d960b7076b3a466088ad52233d608cd56173c244a19857b7b20b7c4b34",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-1.16.2-2.azl4.x86_64.rpm": {
+        "sha256": "18235fcc68b1f7559608b67b71b6f163ed30da4a9e8e659669352029d8107a41",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-1.16.2-2.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-broker-37-5.azl4.x86_64.rpm": {
+        "sha256": "4e26f4a2853b32faf8667438b896b01eda48026a5f897b54961fb62d75385c2c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-broker-37-5.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-common-1.16.2-2.azl4.noarch.rpm": {
+        "sha256": "d113f6b0feccfccb2f74a3d90d81057db302bcf692a68b691b46bcd52f619545",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-common-1.16.2-2.azl4.noarch.rpm"
+      },
+      "rpms/device-mapper-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "8f9001be12a4d11f3771cb8a461a1861c535a2c2dbf0d50c731935ea0a6494f8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "195478b3175c3986dfb35aedf969c6219926d10445b37b16221171cd4ffe55b6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/diffutils-3.12-6.azl4.x86_64.rpm": {
+        "sha256": "c998d79405d5ffb66e0619df425fc221b6172186ef5d20cd38755c31569ab3d6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/diffutils-3.12-6.azl4.x86_64.rpm"
+      },
+      "rpms/dkms-3.4.1-4.azl4.noarch.rpm": {
+        "sha256": "c0e46b22093ca119d8f89b5536bb9463d08407af9d7250d45a6f431d3f27d3b7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dkms-3.4.1-4.azl4.noarch.rpm"
+      },
+      "rpms/dracut-107-11.azl4.x86_64.rpm": {
+        "sha256": "5306d838a3eefe3926ec8bc4118ddf4f45ea8618073f7d3ad1d72b6ac48ed24b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dracut-107-11.azl4.x86_64.rpm"
+      },
+      "rpms/ed-1.22.2-4.azl4.x86_64.rpm": {
+        "sha256": "21861c7380f0c6206ed702fb234c0e6d96374c76c7729fa2d86ad9d3d971700b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/ed-1.22.2-4.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-debuginfod-client-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "9dca2e666867786d344e3e7844111b3d8b1dab50ec4c1f457cd3faab1b08836c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-debuginfod-client-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libelf-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "2cd9e368a8735325e425b3bf516cc843263041697d6d91dea44560ea359d6830",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libelf-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libelf-devel-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "cf2b16200365ed800958e8c0d34c2df85dc46ddbf435140936b1e18c743859b8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libelf-devel-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libs-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "5048b7d2e43dc24e19b04ee05c09a45b1d24ab2fdf88d9fc58ddadc09ce52bfe",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libs-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/expat-2.9.0-2.azl4.x86_64.rpm": {
+        "sha256": "2ba11a611346b25b836c4315d4028f5794acb811d1372b7172b1afcd1969b4f3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/expat-2.9.0-2.azl4.x86_64.rpm"
+      },
+      "rpms/file-5.48-6.azl4.x86_64.rpm": {
+        "sha256": "26a81f5a1d4b42aa69a57635dabf7b4c9dcb29265f51eceba2a135c3fb3321c6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/file-5.48-6.azl4.x86_64.rpm"
+      },
+      "rpms/file-libs-5.48-6.azl4.x86_64.rpm": {
+        "sha256": "177dc1885e2917708b270e237a3a8a8ef8189b6432f9d105dff43cfe039e7e08",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/file-libs-5.48-6.azl4.x86_64.rpm"
+      },
+      "rpms/flex-2.6.4-23.azl4.x86_64.rpm": {
+        "sha256": "b9a0c6cffa3593c3daad0dfde5f6a6c24439a50d3ddc9d647d58cd5b4c0f4c11",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/flex-2.6.4-23.azl4.x86_64.rpm"
+      },
+      "rpms/gawk-5.3.2-5.azl4.x86_64.rpm": {
+        "sha256": "1df4c6e59a01319818a29b76dd3df33b9daa6b2889d9e0f715dc9b8810ae2753",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gawk-5.3.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/gcc-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "aa0d07f50a3e5d84686740b3b100e857017c5387696941ca001a2fac4b8bd8ac",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gcc-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "13c08b0f33888d38d8693eb80f10695f84c17c84adbd8fda4b7d9e60ef7a5bc4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-libs-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "b5d3484f73e094d09fbdb4f7fd143e8754f36f5f04cf96def31f5991384e63a4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-libs-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/glibc-devel-2.42-18.azl4.x86_64.rpm": {
+        "sha256": "936161fac6bcfee2196fc8308a4857d1b7390af7b3b498322efcf6c71c6c2138",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/glibc-devel-2.42-18.azl4.x86_64.rpm"
+      },
+      "rpms/gmp-6.3.0-7.azl4.x86_64.rpm": {
+        "sha256": "6f671581ed0e63cba559dd45d69b7e628b82f0c59a585354b18d320565fed10e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gmp-6.3.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/groff-base-1.23.0-14.azl4.x86_64.rpm": {
+        "sha256": "0d87d0ef7de4c6bf4ef274acf47d2d4fe3b0fd83da013a6efea2c2794790e65a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/groff-base-1.23.0-14.azl4.x86_64.rpm"
+      },
+      "rpms/gzip-1.13-9.azl4.x86_64.rpm": {
+        "sha256": "415b22ae5b8cd51342872d4fd0f506eca798c0ca9c546b97bf48919cc1e25cb4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gzip-1.13-9.azl4.x86_64.rpm"
+      },
+      "rpms/jansson-2.14-6.azl4.x86_64.rpm": {
+        "sha256": "89280f58c7a819493b797c8e116f4e01f378d8e9828d32013eef888c80724645",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/j/jansson-2.14-6.azl4.x86_64.rpm"
+      },
+      "rpms/jq-1.8.2-1.azl4.x86_64.rpm": {
+        "sha256": "f3c1b9f72346a5fdbcb9ccc07e29e61d6bc3b84f8daf8172b400c0062ad26b11",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/j/jq-1.8.2-1.azl4.x86_64.rpm"
+      },
+      "rpms/kbd-2.8.0-8.azl4.x86_64.rpm": {
+        "sha256": "95385111e412794d4b459a95fe7bacb5fa68a9cc995b0e5fe8ea9570e52fdfc6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-2.8.0-8.azl4.x86_64.rpm"
+      },
+      "rpms/kbd-legacy-2.8.0-8.azl4.noarch.rpm": {
+        "sha256": "3244763be7d19cf298faad203ef15788da764a401587f65853205f07801da686",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-legacy-2.8.0-8.azl4.noarch.rpm"
+      },
+      "rpms/kbd-misc-2.8.0-8.azl4.noarch.rpm": {
+        "sha256": "275193828e520e4d304b179ed1afbec8bce7c3dd172c8bffdda2c9e022622bd7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-misc-2.8.0-8.azl4.noarch.rpm"
+      },
+      "rpms/kernel-core-6.18.62-1.1.azl4.x86_64.rpm": {
+        "sha256": "db47e7ebdc8ce23defbe8cbe09ab5e84e58c310049a34b328707c0076adacf78",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-core-6.18.62-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-devel-6.18.62-1.1.azl4.x86_64.rpm": {
+        "sha256": "3af4f780f6edf254f1792cba3561c4600a87aee39497661a6620308a25256aa9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-devel-6.18.62-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-devel-matched-6.18.62-1.1.azl4.x86_64.rpm": {
+        "sha256": "f3a595cdc64ed9a24376c4b2a5a9f8476c8d521d6f487e99144948af27ea5ac6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-devel-matched-6.18.62-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-headers-6.18.62-1.1.azl4.x86_64.rpm": {
+        "sha256": "25665315cd3950b0f9343cfa38cffd239e88d5b379896e7153ad2bade16e1df2",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-headers-6.18.62-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-modules-core-6.18.62-1.1.azl4.x86_64.rpm": {
+        "sha256": "325d15818c9f7b4365b58ea07a590507e64cd0de188d7e14aa01c80cb0b8be40",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-modules-core-6.18.62-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kmod-34.2-5.azl4.x86_64.rpm": {
+        "sha256": "cfc1b3e76acaca21d8541bd92cc76fdd6adfd020bbd255017ea745069d0189a1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kmod-34.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/kmod-libs-34.2-5.azl4.x86_64.rpm": {
+        "sha256": "e01cfbd3a995489e96c6d4e5e0fe92033583636c0bc7f023f9af3f77c430ef8a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kmod-libs-34.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/libfdisk-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "556506329d0f00dba83b0418749c8caf370b3781d71ebef94a0fb74420371000",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libfdisk-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libgomp-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "1d67a856365859ef7861319c73dfad0753889f823c5e84a95b91cc42062fba2b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libgomp-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "c892d36a493a08f2e22080686ef21191296bfdf338d8e5a756058c226692bb71",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-hasher-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "870dce03c4112aa0557a0ac0e807768f1e0302a3e85e9332f448c78a6693b1de",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-hasher-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-hmaccalc-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "b19aca9f974de1f9e77dd0e54e27135f12fcf3c461d2b5946e16e5afd1912bbc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-hmaccalc-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/liblastlog2-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "18f086553746a276a5cd039eb5c41a2998c511ee32d5f6fc8a732855325f6a6a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/liblastlog2-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libmpc-1.3.1-11.azl4.x86_64.rpm": {
+        "sha256": "8048c3ca22735ef2557b40e048759922d57120e763b51b800020b28a4a70d8dc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libmpc-1.3.1-11.azl4.x86_64.rpm"
+      },
+      "rpms/libnsl2-2.0.1-4.azl4.x86_64.rpm": {
+        "sha256": "48089bd9fb241179f18188aa0703bb0ee1f12fa4f6bf03a6972b7e8ef07f37fa",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libnsl2-2.0.1-4.azl4.x86_64.rpm"
+      },
+      "rpms/libpkgconf-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "4cd510fe75fe1b7be07ee72a21b1b26bdf49a1d48dfebcfb0a89c3aef937630b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libpkgconf-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/libpwquality-1.4.5-18.azl4.x86_64.rpm": {
+        "sha256": "8dd645312bc94eb7a31151b477d04ca2ae6d1a508b2c4e923b49c66e1c2a6d9d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libpwquality-1.4.5-18.azl4.x86_64.rpm"
+      },
+      "rpms/libseccomp-2.6.0-7.azl4.x86_64.rpm": {
+        "sha256": "d5f9810730d3f40fa8986cf32bc413b00b5df7624012f72a56151ebfb805e024",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libseccomp-2.6.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/libtirpc-1.3.7-5.azl4.x86_64.rpm": {
+        "sha256": "204c313bae9b6fe9a0d657853d896b367957f1077116dda23ddadad08cd7facf",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libtirpc-1.3.7-5.azl4.x86_64.rpm"
+      },
+      "rpms/libxcrypt-devel-4.5.2-5.azl4.x86_64.rpm": {
+        "sha256": "7b5dcff1543507f9c5f7425747fbfbe8a01cd6482cd127a6c65685bfee771ffa",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libxcrypt-devel-4.5.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/libzstd-devel-1.5.7-5.azl4.x86_64.rpm": {
+        "sha256": "50c5df9773d248eb1aa9a0f28368840dbc85964e0ae358dd1397eab1c12aff0c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libzstd-devel-1.5.7-5.azl4.x86_64.rpm"
+      },
+      "rpms/m4-1.4.21-4.azl4.x86_64.rpm": {
+        "sha256": "6de7edd4057a636271416107e49c7fcf466ac13e7ba9e0d0ae8bb10ba923be7f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/m4-1.4.21-4.azl4.x86_64.rpm"
+      },
+      "rpms/make-4.4.1-14.azl4.x86_64.rpm": {
+        "sha256": "631b17ff392e7746416af51eb889e5fc5a57a5abaa3128ff364d83f4f891ab49",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/make-4.4.1-14.azl4.x86_64.rpm"
+      },
+      "rpms/mpfr-4.2.2-5.azl4.x86_64.rpm": {
+        "sha256": "41970ea0e08ca22b363874f5066918ec5fbba3442a8c5efc7f70d0e15344b768",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/mpfr-4.2.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/ncurses-6.5-7.20250614.azl4.x86_64.rpm": {
+        "sha256": "2da3a0a77e13529705ccb78954424780e750464af1742069ecf38b47b00a94e7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/n/ncurses-6.5-7.20250614.azl4.x86_64.rpm"
+      },
+      "rpms/oniguruma-6.9.10-3.azl4.x86_64.rpm": {
+        "sha256": "5da1b551f31dc06656266e422e2e034ccff5122f7ad50eed5e0ca6cb949ed2d3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/oniguruma-6.9.10-3.azl4.x86_64.rpm"
+      },
+      "rpms/openssl-3.5.9-13.azl4.x86_64.rpm": {
+        "sha256": "2d30aa11ae10a0ae421febbb959bbf3a45a7da83beb80bbcea8c0e6377ca3d40",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/openssl-3.5.9-13.azl4.x86_64.rpm"
+      },
+      "rpms/openssl-devel-3.5.9-13.azl4.x86_64.rpm": {
+        "sha256": "4cbfae48685b940c7a62b2cbab46c2afae937e63f0c8d7dd7b38997bf0175a3a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/openssl-devel-3.5.9-13.azl4.x86_64.rpm"
+      },
+      "rpms/pam-1.7.1-12.azl4.x86_64.rpm": {
+        "sha256": "a6d4a2f736ef413e88a74bca7ea7cf214be5bcf03099a40ea0ee78fe122e2aa3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pam-1.7.1-12.azl4.x86_64.rpm"
+      },
+      "rpms/patch-2.8.1-6.azl4.x86_64.rpm": {
+        "sha256": "ddc85d34c9b8d6dee5eda75f6d069edb83efeeb0ad171727fa5c4bf287e2e0c7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/patch-2.8.1-6.azl4.x86_64.rpm"
+      },
+      "rpms/perl-AutoLoader-5.74-530.azl4.noarch.rpm": {
+        "sha256": "85c1f87a08b51abe52b0adaa448037daf76eaae89edfd8e23096318cc6dd923a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-AutoLoader-5.74-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-B-1.89-530.azl4.x86_64.rpm": {
+        "sha256": "89e49bfd5ab9006d7671ba346beacd15cc76cb9ac06475ab51f660adf71735c9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-B-1.89-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Carp-1.54-523.azl4.noarch.rpm": {
+        "sha256": "8f147d0c7bde8e9f8ed33a172282ef3e4d928e6e0f56ade63a3bfe235e30980d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Carp-1.54-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Class-Struct-0.68-530.azl4.noarch.rpm": {
+        "sha256": "0088cdf131264c7f871e833d36612aa3cb5ae21c4c33ac14b2988d890d2c37b4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Class-Struct-0.68-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Data-Dumper-2.192-526.azl4.x86_64.rpm": {
+        "sha256": "ede1776e0c83936f16402ccd78490d0ea5f53da1bf292eafca9c12dbffe7c3a0",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Data-Dumper-2.192-526.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Digest-1.20-523.azl4.noarch.rpm": {
+        "sha256": "e2537cc1ffe752ca783c2c367c9c7c88a419e7da9cb23bb08602a403aab2cfe6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Digest-1.20-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Digest-MD5-2.59-523.azl4.x86_64.rpm": {
+        "sha256": "fe13f3d95865fcf0d42e2d8cba7a60feaf6a3c11625ec30a590a20e87bf9f760",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Digest-MD5-2.59-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-DynaLoader-1.57-530.azl4.x86_64.rpm": {
+        "sha256": "0b95df2d32fd3d9b14c2c7a3d3123e28a6c589a35dfcbeae957e4755a7fd4741",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-DynaLoader-1.57-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Encode-3.21-523.azl4.x86_64.rpm": {
+        "sha256": "1e91357811c41bdcee7a3a3775d0fd7e7a3eb5050897c28cbe2e638cd6053d60",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Encode-3.21-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Errno-1.38-530.azl4.x86_64.rpm": {
+        "sha256": "829367a13292a6be9db567bb171835e22f75d661fdd3354f23d44f588e382790",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Errno-1.38-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Exporter-5.79-523.azl4.noarch.rpm": {
+        "sha256": "ea6c301cda891ec34ecba9bfd45b69836e690ec5f7f0062b0c22473fef86358c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Exporter-5.79-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Fcntl-1.20-530.azl4.x86_64.rpm": {
+        "sha256": "6c0544a042c82d9733d990de1db8782aac6b26609498e5ce92ae2398e0ec0b15",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Fcntl-1.20-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-File-Basename-2.86-530.azl4.noarch.rpm": {
+        "sha256": "319b993e28efd68cdfae68045fb315063c1ccb8b3ddab4b37d3947d9c4374f0e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Basename-2.86-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-Path-2.18-523.azl4.noarch.rpm": {
+        "sha256": "f97c9b991032c982118e7cd4f7f0d76aa0513bcadcdbb951e991a5ff611b85d3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Path-2.18-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-Temp-0.231.100-523.azl4.noarch.rpm": {
+        "sha256": "66836dffdf98f4ba1c24eae35fc5fbf4c9fdd31979dbb6dc4ef9c2fc405839f9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Temp-0.231.100-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-stat-1.14-530.azl4.noarch.rpm": {
+        "sha256": "baafb5366fe0e045e5d070cd0bded9ca16d5665869249ad63b65364677d8b04e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-stat-1.14-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-FileHandle-2.05-530.azl4.noarch.rpm": {
+        "sha256": "71885f69b415a5e3a61d00c15dfb38377ef33daa87e360c2f0c82bea88ad6abc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-FileHandle-2.05-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Getopt-Long-2.58-523.azl4.noarch.rpm": {
+        "sha256": "52f78514553620c8e400793a4f17c608bfeb0ca079932c4960f6011d40e6eedb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Getopt-Long-2.58-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Getopt-Std-1.14-530.azl4.noarch.rpm": {
+        "sha256": "32c7a1de407b906bcd26012be1a774a7c604b5f8f9f025d1c6e0d611794006da",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Getopt-Std-1.14-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-HTTP-Tiny-0.096-5.azl4.noarch.rpm": {
+        "sha256": "0715c676ba023198b1357fa356a80ea3ed7a42caac59beb0ee5d017362488a65",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-HTTP-Tiny-0.096-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-IO-1.55-530.azl4.x86_64.rpm": {
+        "sha256": "81c7841868207ec11e15fab4277930623d3e2aae85af2f4d853522cf3d0c90ff",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-1.55-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-IO-Socket-IP-0.43-524.azl4.noarch.rpm": {
+        "sha256": "206e748feefeb443de21f5d3ddf232fac49dae1a52cce6b86bf9d9a22f3dcf41",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-Socket-IP-0.43-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-IO-Socket-SSL-2.095-5.azl4.noarch.rpm": {
+        "sha256": "1a6d06f77e0f8dfa2e4af0d9dd92f3058803577ac8557994b5c80d6edc42819a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-Socket-SSL-2.095-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-IPC-Open3-1.24-530.azl4.noarch.rpm": {
+        "sha256": "0564dc23d09a6ce61a4f403936a296d361b43fa838c1c515dafc60ee893b9d70",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IPC-Open3-1.24-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-MIME-Base32-1.303-27.azl4.noarch.rpm": {
+        "sha256": "545c2ac641b07da618ae0b5869b1e566ff7d5f81f77faec06ad1a6cfe38a7ab6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-MIME-Base32-1.303-27.azl4.noarch.rpm"
+      },
+      "rpms/perl-MIME-Base64-3.16-523.azl4.x86_64.rpm": {
+        "sha256": "b7cb8b6272f0d4829ee563841148d194ed5ce6c2e09417899c87b09581f5142e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-MIME-Base64-3.16-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Net-SSLeay-1.94-14.azl4.x86_64.rpm": {
+        "sha256": "5e70e91ce13ca865fccbc886e038ae4088eb8117843a4a85904ae1672fd66590",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Net-SSLeay-1.94-14.azl4.x86_64.rpm"
+      },
+      "rpms/perl-POSIX-2.23-530.azl4.x86_64.rpm": {
+        "sha256": "991ae6146a550004ec4a65678f4010924c853f4fd6bdc85110deb66b2c3901ec",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-POSIX-2.23-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-PathTools-3.94-523.azl4.x86_64.rpm": {
+        "sha256": "7fe53644fa94145c8d31a46be3e0d1c5f651ecdb7f3748d4460266e65b0fcc2d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-PathTools-3.94-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Pod-Escapes-1.07-523.azl4.noarch.rpm": {
+        "sha256": "369a6e1b6c6a4d7034d5b72fb3174c7e0ba48ea07d52f1edfd4b2bbed3979fb2",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Escapes-1.07-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Perldoc-3.28.01-524.azl4.noarch.rpm": {
+        "sha256": "c287f272bb2369597095d1897e704a7831c8686b65bdbc3e73186cf40b86bef5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Perldoc-3.28.01-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Simple-3.47-6.azl4.noarch.rpm": {
+        "sha256": "654cb90d5b9baca0e17e3671e0832e7266981667b906071bbd1619aff035dc4f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Simple-3.47-6.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Usage-2.05-523.azl4.noarch.rpm": {
+        "sha256": "08798048b355e01fad497e4592ce01ab068cc771eb46b5d7c299fe26c25b9807",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Usage-2.05-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Scalar-List-Utils-1.70-4.azl4.x86_64.rpm": {
+        "sha256": "d2f84643aea8633b99ac71d142187232a57bc84d867fac2f3e08a562fae1bbec",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Scalar-List-Utils-1.70-4.azl4.x86_64.rpm"
+      },
+      "rpms/perl-SelectSaver-1.02-530.azl4.noarch.rpm": {
+        "sha256": "adb36c701b16242e05e57c2058682a340db36cd04334a7c5c16bd36e5f48d0f3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-SelectSaver-1.02-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Socket-2.043-5.azl4.x86_64.rpm": {
+        "sha256": "8236d688034f8338211fcecdc82596fc3290b8be9598f9487798a615232228c9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Socket-2.043-5.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Storable-3.37-524.azl4.x86_64.rpm": {
+        "sha256": "d5a0af18f54388bacc831badb136e2142805e9569a6d8df1c5ee050fafe96f66",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Storable-3.37-524.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Symbol-1.09-530.azl4.noarch.rpm": {
+        "sha256": "9f70320b8597cd84ae488323adb88a1d9660f387b7654cde8907ed427af2df14",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Symbol-1.09-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Term-ANSIColor-5.01-524.azl4.noarch.rpm": {
+        "sha256": "f426d62b2b796c9b8e0bcef4205e37a7612ec87f662ab57c82d890fcc86b587a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Term-ANSIColor-5.01-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-Term-Cap-1.18-523.azl4.noarch.rpm": {
+        "sha256": "7ee7a1f0240f24215fd158ba56f83b20981172e4a026ba89684831dcdf3e4bd1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Term-Cap-1.18-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Text-ParseWords-3.31-523.azl4.noarch.rpm": {
+        "sha256": "ed54d42328946ac38696b4c2ce56a999b41781d9f7395d508ec69cccfed6bec2",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Text-ParseWords-3.31-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Text-Tabs+Wrap-2024.001-523.azl4.noarch.rpm": {
+        "sha256": "627075d6ceeba15ab0cb07d70c0c1e093d38d519a70992ee4e7edd7f9bd50fe4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Text-Tabs+Wrap-2024.001-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Time-HiRes-1.9778-523.azl4.x86_64.rpm": {
+        "sha256": "d91837b1b0bcc0d7ea7ba46f59030eb779c1520711f80aa0df34f51615f986fb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Time-HiRes-1.9778-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Time-Local-1.350-523.azl4.noarch.rpm": {
+        "sha256": "9aedf968cadfc58e313c4924391da383e670b370fa88a0cbb3c503bd07d8c93c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Time-Local-1.350-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-URI-5.36-5.azl4.noarch.rpm": {
+        "sha256": "9f7e4cd40142756ed7d26dfe18868308dca5a202045da70ede9a3911506ff8ce",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-URI-5.36-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-Unicode-Normalize-1.32-523.azl4.x86_64.rpm": {
+        "sha256": "3ca2853beed87b392c625bbb507a9e17c026e56ed90f0c0141d1392b24859942",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Unicode-Normalize-1.32-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-base-2.27-530.azl4.noarch.rpm": {
+        "sha256": "dcf1b2dbf878c1ec5e8d0d9a4c3b7d419a34a6889e5a48df43259328daf54c80",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-base-2.27-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-constant-1.33-524.azl4.noarch.rpm": {
+        "sha256": "9308c853e3b26034c6917072c83d98b2acc90aec36fb3539154386c2fa053b0f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-constant-1.33-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-if-0.61.000-530.azl4.noarch.rpm": {
+        "sha256": "9d727ee69d07e06867656334c4f4119a23d7fdb4b94e8a852783fad6805c64f9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-if-0.61.000-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-interpreter-5.42.3-530.azl4.x86_64.rpm": {
+        "sha256": "54a856edc73436d5297f3d90013084c334e39057a51c7e41bcb42ed951006574",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-interpreter-5.42.3-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-libnet-3.16-5.azl4.noarch.rpm": {
+        "sha256": "3c14c17238e2698ec072bedd237cfc2cdb5100a8b1f6264c0013789b98482d57",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-libnet-3.16-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-libs-5.42.3-530.azl4.x86_64.rpm": {
+        "sha256": "b9abbbcd8f28b68ac080b591dcc64424ebefcf28059bf2b3c41dbbb463c1e6a1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-libs-5.42.3-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-locale-1.13-530.azl4.noarch.rpm": {
+        "sha256": "3a5387736049514a416254c9bd54d780c6266c334c5900ae92d90445a79e541f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-locale-1.13-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-mro-1.29-530.azl4.x86_64.rpm": {
+        "sha256": "6a6d7068581c3ab5df501a1df2f5b5448ebc9fdf807daac9cb36d3fbcbb6d7b7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-mro-1.29-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-overload-1.40-530.azl4.noarch.rpm": {
+        "sha256": "cb5631828b32dc1ef81e6f81ed7beebb0b3577fae89b7413f5ba888511a31607",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-overload-1.40-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-overloading-0.02-530.azl4.noarch.rpm": {
+        "sha256": "ccbad58be5ef3b5445925ae93e50e7f02ed8e66a2ecd86315974cc7e9349766e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-overloading-0.02-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-parent-0.244-523.azl4.noarch.rpm": {
+        "sha256": "bdd9d81150d2993e8e0d96d9f861a27bdcba6fe0dcd600560c1235bb85ccb6af",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-parent-0.244-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-podlators-6.0.2-525.azl4.noarch.rpm": {
+        "sha256": "b766fad4bc1869b23b7d604a000a17ce670e751b119f7a1fd1582ea21ce186e5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-podlators-6.0.2-525.azl4.noarch.rpm"
+      },
+      "rpms/perl-vars-1.05-530.azl4.noarch.rpm": {
+        "sha256": "31e7e31ae1703b2fd2b6eafc3fe27d58e9550b2ae3ab593c1d226dfd785e0d79",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-vars-1.05-530.azl4.noarch.rpm"
+      },
+      "rpms/pkgconf-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "1506bc813f12741a7556d754f11c1501f4228e5ea8547ef0dfa1e83a1837fdd8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/pkgconf-m4-2.3.0-6.azl4.noarch.rpm": {
+        "sha256": "1e7d8504b2f73c325d1701ffe2b5809b61fff2d27b7452af864d307e4b801b07",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-m4-2.3.0-6.azl4.noarch.rpm"
+      },
+      "rpms/pkgconf-pkg-config-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "7f37e535994dd341a2ba0fdbac60e3dbdf11eff7c13c217ef0cfa35c5c3de6e7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-pkg-config-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/procps-ng-4.0.4-7.azl4.1.x86_64.rpm": {
+        "sha256": "ed1cdd8e3ad2dcd0fd127284b92e461880d52dee806d671b726403f6581a3f71",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/procps-ng-4.0.4-7.azl4.1.x86_64.rpm"
+      },
+      "rpms/readline-8.3-5.azl4.x86_64.rpm": {
+        "sha256": "936687f7ba27546e50a98b6158ccfd31f65aabe239e777a224b2a9b565239780",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/r/readline-8.3-5.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "5f16be91d85224f7dc51477ea0e8580c3018fb5e346e4c54380a37771c7d0609",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-pam-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "0e57bad1ffbd208c90ac33be5e99e7723c7e45725531befbad19819300f7eaf5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-pam-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-shared-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "942ae02a14eeb26bdaf924f5f2a2b3bb9cd262869460094726ee7e00d75127c6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-shared-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-udev-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "16c3a19f64696e3f5cb6c8f304dbdd2a4b0c7bbff776999e2de5166aa76bec2a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-udev-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/tar-1.35-13.azl4.x86_64.rpm": {
+        "sha256": "a883b5475257392759bce1635fa0676e51ef600f2eb698651cdd62a486b16782",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/t/tar-1.35-13.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "aa9ba76289cd42f86369824c051cdfbee7f1cf00030f0a9519f290a8940da022",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-core-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "38e18a4b92c6d85295fa244007d59e64a2dd2ca465cd6c8234899c595c9e933f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-core-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/which-2.23-6.azl4.x86_64.rpm": {
+        "sha256": "1005b2b84047ff6f92910867538c22ff86ee51323307ef0542baa26223d1bbd8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/w/which-2.23-6.azl4.x86_64.rpm"
+      },
+      "rpms/xz-5.8.4-6.azl4.x86_64.rpm": {
+        "sha256": "43ae7c309333d3f70eb380158f8b86ddd82ee9e3b28b68e1e82802591380fd31",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/x/xz-5.8.4-6.azl4.x86_64.rpm"
+      },
+      "rpms/zlib-ng-compat-devel-2.3.3-6.azl4.x86_64.rpm": {
+        "sha256": "8c66f279bff73e8671f17f3efbd0fa0464a622a5a96a3b4d8783df7e15afc9e9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/z/zlib-ng-compat-devel-2.3.3-6.azl4.x86_64.rpm"
+      },
+      "rpms/zstd-1.5.7-5.azl4.x86_64.rpm": {
+        "sha256": "36da8d849315bf9e2a439c44a92e8868458b13fc2b45fb17b55464cb62102aac",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/z/zstd-1.5.7-5.azl4.x86_64.rpm"
+      },
+      "vendor-rpm-key.asc": {
+        "sha256": "1092f37ec429e58bf9c7f898df17c3c32eb2ce3c4c037afb8ffe2d2b42e16e89",
+        "url": "https://raw.githubusercontent.com/microsoft/azurelinux/b9a7905d622f9376a54ea5e83ecade5afda5b3d1/base/comps/azurelinux-repos/RPM-GPG-KEY-azurelinux-4.0-primary"
+      }
+    },
+    "azure4-ena-6.18.64": {
+      "ena-2.18.0.tar.gz": {
+        "sha256": "9e2c2f8debfcaca5076568d7bf0dcc9945a921339a9686b3a28e16e579e36571",
+        "url": "https://codeload.github.com/amzn/amzn-drivers/legacy.tar.gz/1102a84c7aa7b5baff60c970d21f611cc20591b4"
+      },
+      "rpms/authselect-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "f03b850d5ba9c81f6806832f7cf32a1b6871e5caa7e74ecefb990cd381155c8a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/authselect-libs-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "fb38a3f4f4adbe76aefde785423d29ccc3e7a9150c122b4d5c95b4f1ae74874a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-libs-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/binutils-2.45.1-9.azl4.x86_64.rpm": {
+        "sha256": "c99d86003d96cd5109252652a77cb4ee6b490f69c93cbc4ea0fce380f96195cb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/b/binutils-2.45.1-9.azl4.x86_64.rpm"
+      },
+      "rpms/bison-3.8.2-14.azl4.x86_64.rpm": {
+        "sha256": "a602e1d255592689223413372de5a4acddfdcc1ecaa5277950449502a848f8bf",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/b/bison-3.8.2-14.azl4.x86_64.rpm"
+      },
+      "rpms/cmake-filesystem-3.31.11-1.azl4.x86_64.rpm": {
+        "sha256": "5b803a823c3934f43482b8c9c9ce751153804810636443942205665b5f804573",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cmake-filesystem-3.31.11-1.azl4.x86_64.rpm"
+      },
+      "rpms/cpio-2.15-10.azl4.x86_64.rpm": {
+        "sha256": "47c8baeacc78880b0aea3f76494adb3e78d06d813c04acebec45de31c7677bc7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cpio-2.15-10.azl4.x86_64.rpm"
+      },
+      "rpms/cpp-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "44eb572582537adb2d8daafee9b7f47af8b7578a3483f244671b770070b175ce",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cpp-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/cracklib-2.10.3-2.azl4.x86_64.rpm": {
+        "sha256": "93e24ea48496706b459c39b936ac4f45e409b086b8eb5527c6895726e31fd3a7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cracklib-2.10.3-2.azl4.x86_64.rpm"
+      },
+      "rpms/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm": {
+        "sha256": "174204d960b7076b3a466088ad52233d608cd56173c244a19857b7b20b7c4b34",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-1.16.2-2.azl4.x86_64.rpm": {
+        "sha256": "18235fcc68b1f7559608b67b71b6f163ed30da4a9e8e659669352029d8107a41",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-1.16.2-2.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-broker-37-5.azl4.x86_64.rpm": {
+        "sha256": "4e26f4a2853b32faf8667438b896b01eda48026a5f897b54961fb62d75385c2c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-broker-37-5.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-common-1.16.2-2.azl4.noarch.rpm": {
+        "sha256": "d113f6b0feccfccb2f74a3d90d81057db302bcf692a68b691b46bcd52f619545",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-common-1.16.2-2.azl4.noarch.rpm"
+      },
+      "rpms/device-mapper-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "8f9001be12a4d11f3771cb8a461a1861c535a2c2dbf0d50c731935ea0a6494f8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "195478b3175c3986dfb35aedf969c6219926d10445b37b16221171cd4ffe55b6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/diffutils-3.12-6.azl4.x86_64.rpm": {
+        "sha256": "c998d79405d5ffb66e0619df425fc221b6172186ef5d20cd38755c31569ab3d6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/diffutils-3.12-6.azl4.x86_64.rpm"
+      },
+      "rpms/dkms-3.4.1-4.azl4.noarch.rpm": {
+        "sha256": "c0e46b22093ca119d8f89b5536bb9463d08407af9d7250d45a6f431d3f27d3b7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dkms-3.4.1-4.azl4.noarch.rpm"
+      },
+      "rpms/dracut-107-11.azl4.x86_64.rpm": {
+        "sha256": "5306d838a3eefe3926ec8bc4118ddf4f45ea8618073f7d3ad1d72b6ac48ed24b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dracut-107-11.azl4.x86_64.rpm"
+      },
+      "rpms/ed-1.22.2-4.azl4.x86_64.rpm": {
+        "sha256": "21861c7380f0c6206ed702fb234c0e6d96374c76c7729fa2d86ad9d3d971700b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/ed-1.22.2-4.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-debuginfod-client-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "9dca2e666867786d344e3e7844111b3d8b1dab50ec4c1f457cd3faab1b08836c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-debuginfod-client-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libelf-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "2cd9e368a8735325e425b3bf516cc843263041697d6d91dea44560ea359d6830",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libelf-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libelf-devel-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "cf2b16200365ed800958e8c0d34c2df85dc46ddbf435140936b1e18c743859b8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libelf-devel-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/elfutils-libs-0.196-2.azl4.x86_64.rpm": {
+        "sha256": "5048b7d2e43dc24e19b04ee05c09a45b1d24ab2fdf88d9fc58ddadc09ce52bfe",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/elfutils-libs-0.196-2.azl4.x86_64.rpm"
+      },
+      "rpms/expat-2.9.0-2.azl4.x86_64.rpm": {
+        "sha256": "2ba11a611346b25b836c4315d4028f5794acb811d1372b7172b1afcd1969b4f3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/expat-2.9.0-2.azl4.x86_64.rpm"
+      },
+      "rpms/file-5.48-6.azl4.x86_64.rpm": {
+        "sha256": "26a81f5a1d4b42aa69a57635dabf7b4c9dcb29265f51eceba2a135c3fb3321c6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/file-5.48-6.azl4.x86_64.rpm"
+      },
+      "rpms/file-libs-5.48-6.azl4.x86_64.rpm": {
+        "sha256": "177dc1885e2917708b270e237a3a8a8ef8189b6432f9d105dff43cfe039e7e08",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/file-libs-5.48-6.azl4.x86_64.rpm"
+      },
+      "rpms/flex-2.6.4-23.azl4.x86_64.rpm": {
+        "sha256": "b9a0c6cffa3593c3daad0dfde5f6a6c24439a50d3ddc9d647d58cd5b4c0f4c11",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/f/flex-2.6.4-23.azl4.x86_64.rpm"
+      },
+      "rpms/gawk-5.3.2-5.azl4.x86_64.rpm": {
+        "sha256": "1df4c6e59a01319818a29b76dd3df33b9daa6b2889d9e0f715dc9b8810ae2753",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gawk-5.3.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/gcc-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "aa0d07f50a3e5d84686740b3b100e857017c5387696941ca001a2fac4b8bd8ac",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gcc-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "13c08b0f33888d38d8693eb80f10695f84c17c84adbd8fda4b7d9e60ef7a5bc4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-libs-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "b5d3484f73e094d09fbdb4f7fd143e8754f36f5f04cf96def31f5991384e63a4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-libs-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/glibc-devel-2.42-18.azl4.x86_64.rpm": {
+        "sha256": "936161fac6bcfee2196fc8308a4857d1b7390af7b3b498322efcf6c71c6c2138",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/glibc-devel-2.42-18.azl4.x86_64.rpm"
+      },
+      "rpms/gmp-6.3.0-7.azl4.x86_64.rpm": {
+        "sha256": "6f671581ed0e63cba559dd45d69b7e628b82f0c59a585354b18d320565fed10e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gmp-6.3.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/groff-base-1.23.0-14.azl4.x86_64.rpm": {
+        "sha256": "0d87d0ef7de4c6bf4ef274acf47d2d4fe3b0fd83da013a6efea2c2794790e65a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/groff-base-1.23.0-14.azl4.x86_64.rpm"
+      },
+      "rpms/gzip-1.13-9.azl4.x86_64.rpm": {
+        "sha256": "415b22ae5b8cd51342872d4fd0f506eca798c0ca9c546b97bf48919cc1e25cb4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gzip-1.13-9.azl4.x86_64.rpm"
+      },
+      "rpms/jansson-2.14-6.azl4.x86_64.rpm": {
+        "sha256": "89280f58c7a819493b797c8e116f4e01f378d8e9828d32013eef888c80724645",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/j/jansson-2.14-6.azl4.x86_64.rpm"
+      },
+      "rpms/jq-1.8.2-1.azl4.x86_64.rpm": {
+        "sha256": "f3c1b9f72346a5fdbcb9ccc07e29e61d6bc3b84f8daf8172b400c0062ad26b11",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/j/jq-1.8.2-1.azl4.x86_64.rpm"
+      },
+      "rpms/kbd-2.8.0-8.azl4.x86_64.rpm": {
+        "sha256": "95385111e412794d4b459a95fe7bacb5fa68a9cc995b0e5fe8ea9570e52fdfc6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-2.8.0-8.azl4.x86_64.rpm"
+      },
+      "rpms/kbd-legacy-2.8.0-8.azl4.noarch.rpm": {
+        "sha256": "3244763be7d19cf298faad203ef15788da764a401587f65853205f07801da686",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-legacy-2.8.0-8.azl4.noarch.rpm"
+      },
+      "rpms/kbd-misc-2.8.0-8.azl4.noarch.rpm": {
+        "sha256": "275193828e520e4d304b179ed1afbec8bce7c3dd172c8bffdda2c9e022622bd7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kbd-misc-2.8.0-8.azl4.noarch.rpm"
+      },
+      "rpms/kernel-core-6.18.64-1.1.azl4.x86_64.rpm": {
+        "sha256": "7c6d4b8bf8d6bf37c133fca03a64702ed2b02488454be664956902fd5e88593d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-core-6.18.64-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-devel-6.18.64-1.1.azl4.x86_64.rpm": {
+        "sha256": "a89c975ce879816a53961a1dff96c7a138395bac31447e50399f64c8383462ad",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-devel-6.18.64-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-devel-matched-6.18.64-1.1.azl4.x86_64.rpm": {
+        "sha256": "85dcfb11050eea10175a2dc6f5c7b4e655193df46e4ca65ff8c4a285bcf5143d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-devel-matched-6.18.64-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-headers-6.18.64-1.1.azl4.x86_64.rpm": {
+        "sha256": "51b54690efd9f0a89b80de4dc4641f5772a44d0420f032e2cb5e0521a49eed92",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-headers-6.18.64-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kernel-modules-core-6.18.64-1.1.azl4.x86_64.rpm": {
+        "sha256": "ce1459fd139a328299b6766f071d4199c2f6380b9c140587c37afba5f46a2ee6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kernel-modules-core-6.18.64-1.1.azl4.x86_64.rpm"
+      },
+      "rpms/kmod-34.2-5.azl4.x86_64.rpm": {
+        "sha256": "cfc1b3e76acaca21d8541bd92cc76fdd6adfd020bbd255017ea745069d0189a1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kmod-34.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/kmod-libs-34.2-5.azl4.x86_64.rpm": {
+        "sha256": "e01cfbd3a995489e96c6d4e5e0fe92033583636c0bc7f023f9af3f77c430ef8a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/k/kmod-libs-34.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/libfdisk-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "556506329d0f00dba83b0418749c8caf370b3781d71ebef94a0fb74420371000",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libfdisk-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libgomp-15.3.1-2.azl4.x86_64.rpm": {
+        "sha256": "1d67a856365859ef7861319c73dfad0753889f823c5e84a95b91cc42062fba2b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libgomp-15.3.1-2.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "c892d36a493a08f2e22080686ef21191296bfdf338d8e5a756058c226692bb71",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-hasher-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "870dce03c4112aa0557a0ac0e807768f1e0302a3e85e9332f448c78a6693b1de",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-hasher-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/libkcapi-hmaccalc-1.5.1-1.azl4.x86_64.rpm": {
+        "sha256": "b19aca9f974de1f9e77dd0e54e27135f12fcf3c461d2b5946e16e5afd1912bbc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libkcapi-hmaccalc-1.5.1-1.azl4.x86_64.rpm"
+      },
+      "rpms/liblastlog2-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "18f086553746a276a5cd039eb5c41a2998c511ee32d5f6fc8a732855325f6a6a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/liblastlog2-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libmpc-1.3.1-11.azl4.x86_64.rpm": {
+        "sha256": "8048c3ca22735ef2557b40e048759922d57120e763b51b800020b28a4a70d8dc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libmpc-1.3.1-11.azl4.x86_64.rpm"
+      },
+      "rpms/libnsl2-2.0.1-4.azl4.x86_64.rpm": {
+        "sha256": "48089bd9fb241179f18188aa0703bb0ee1f12fa4f6bf03a6972b7e8ef07f37fa",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libnsl2-2.0.1-4.azl4.x86_64.rpm"
+      },
+      "rpms/libpkgconf-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "4cd510fe75fe1b7be07ee72a21b1b26bdf49a1d48dfebcfb0a89c3aef937630b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libpkgconf-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/libpwquality-1.4.5-18.azl4.x86_64.rpm": {
+        "sha256": "8dd645312bc94eb7a31151b477d04ca2ae6d1a508b2c4e923b49c66e1c2a6d9d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libpwquality-1.4.5-18.azl4.x86_64.rpm"
+      },
+      "rpms/libseccomp-2.6.0-7.azl4.x86_64.rpm": {
+        "sha256": "d5f9810730d3f40fa8986cf32bc413b00b5df7624012f72a56151ebfb805e024",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libseccomp-2.6.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/libtirpc-1.3.7-5.azl4.x86_64.rpm": {
+        "sha256": "204c313bae9b6fe9a0d657853d896b367957f1077116dda23ddadad08cd7facf",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libtirpc-1.3.7-5.azl4.x86_64.rpm"
+      },
+      "rpms/libxcrypt-devel-4.5.2-5.azl4.x86_64.rpm": {
+        "sha256": "7b5dcff1543507f9c5f7425747fbfbe8a01cd6482cd127a6c65685bfee771ffa",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libxcrypt-devel-4.5.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/libzstd-devel-1.5.7-5.azl4.x86_64.rpm": {
+        "sha256": "50c5df9773d248eb1aa9a0f28368840dbc85964e0ae358dd1397eab1c12aff0c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libzstd-devel-1.5.7-5.azl4.x86_64.rpm"
+      },
+      "rpms/m4-1.4.21-4.azl4.x86_64.rpm": {
+        "sha256": "6de7edd4057a636271416107e49c7fcf466ac13e7ba9e0d0ae8bb10ba923be7f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/m4-1.4.21-4.azl4.x86_64.rpm"
+      },
+      "rpms/make-4.4.1-14.azl4.x86_64.rpm": {
+        "sha256": "631b17ff392e7746416af51eb889e5fc5a57a5abaa3128ff364d83f4f891ab49",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/make-4.4.1-14.azl4.x86_64.rpm"
+      },
+      "rpms/mpfr-4.2.2-5.azl4.x86_64.rpm": {
+        "sha256": "41970ea0e08ca22b363874f5066918ec5fbba3442a8c5efc7f70d0e15344b768",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/mpfr-4.2.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/ncurses-6.5-7.20250614.azl4.x86_64.rpm": {
+        "sha256": "2da3a0a77e13529705ccb78954424780e750464af1742069ecf38b47b00a94e7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/n/ncurses-6.5-7.20250614.azl4.x86_64.rpm"
+      },
+      "rpms/oniguruma-6.9.10-3.azl4.x86_64.rpm": {
+        "sha256": "5da1b551f31dc06656266e422e2e034ccff5122f7ad50eed5e0ca6cb949ed2d3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/oniguruma-6.9.10-3.azl4.x86_64.rpm"
+      },
+      "rpms/openssl-3.5.9-13.azl4.x86_64.rpm": {
+        "sha256": "2d30aa11ae10a0ae421febbb959bbf3a45a7da83beb80bbcea8c0e6377ca3d40",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/openssl-3.5.9-13.azl4.x86_64.rpm"
+      },
+      "rpms/openssl-devel-3.5.9-13.azl4.x86_64.rpm": {
+        "sha256": "4cbfae48685b940c7a62b2cbab46c2afae937e63f0c8d7dd7b38997bf0175a3a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/openssl-devel-3.5.9-13.azl4.x86_64.rpm"
+      },
+      "rpms/pam-1.7.1-12.azl4.x86_64.rpm": {
+        "sha256": "a6d4a2f736ef413e88a74bca7ea7cf214be5bcf03099a40ea0ee78fe122e2aa3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pam-1.7.1-12.azl4.x86_64.rpm"
+      },
+      "rpms/patch-2.8.1-6.azl4.x86_64.rpm": {
+        "sha256": "ddc85d34c9b8d6dee5eda75f6d069edb83efeeb0ad171727fa5c4bf287e2e0c7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/patch-2.8.1-6.azl4.x86_64.rpm"
+      },
+      "rpms/perl-AutoLoader-5.74-530.azl4.noarch.rpm": {
+        "sha256": "85c1f87a08b51abe52b0adaa448037daf76eaae89edfd8e23096318cc6dd923a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-AutoLoader-5.74-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-B-1.89-530.azl4.x86_64.rpm": {
+        "sha256": "89e49bfd5ab9006d7671ba346beacd15cc76cb9ac06475ab51f660adf71735c9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-B-1.89-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Carp-1.54-523.azl4.noarch.rpm": {
+        "sha256": "8f147d0c7bde8e9f8ed33a172282ef3e4d928e6e0f56ade63a3bfe235e30980d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Carp-1.54-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Class-Struct-0.68-530.azl4.noarch.rpm": {
+        "sha256": "0088cdf131264c7f871e833d36612aa3cb5ae21c4c33ac14b2988d890d2c37b4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Class-Struct-0.68-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Data-Dumper-2.192-526.azl4.x86_64.rpm": {
+        "sha256": "ede1776e0c83936f16402ccd78490d0ea5f53da1bf292eafca9c12dbffe7c3a0",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Data-Dumper-2.192-526.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Digest-1.20-523.azl4.noarch.rpm": {
+        "sha256": "e2537cc1ffe752ca783c2c367c9c7c88a419e7da9cb23bb08602a403aab2cfe6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Digest-1.20-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Digest-MD5-2.59-523.azl4.x86_64.rpm": {
+        "sha256": "fe13f3d95865fcf0d42e2d8cba7a60feaf6a3c11625ec30a590a20e87bf9f760",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Digest-MD5-2.59-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-DynaLoader-1.57-530.azl4.x86_64.rpm": {
+        "sha256": "0b95df2d32fd3d9b14c2c7a3d3123e28a6c589a35dfcbeae957e4755a7fd4741",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-DynaLoader-1.57-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Encode-3.21-523.azl4.x86_64.rpm": {
+        "sha256": "1e91357811c41bdcee7a3a3775d0fd7e7a3eb5050897c28cbe2e638cd6053d60",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Encode-3.21-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Errno-1.38-530.azl4.x86_64.rpm": {
+        "sha256": "829367a13292a6be9db567bb171835e22f75d661fdd3354f23d44f588e382790",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Errno-1.38-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Exporter-5.79-523.azl4.noarch.rpm": {
+        "sha256": "ea6c301cda891ec34ecba9bfd45b69836e690ec5f7f0062b0c22473fef86358c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Exporter-5.79-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Fcntl-1.20-530.azl4.x86_64.rpm": {
+        "sha256": "6c0544a042c82d9733d990de1db8782aac6b26609498e5ce92ae2398e0ec0b15",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Fcntl-1.20-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-File-Basename-2.86-530.azl4.noarch.rpm": {
+        "sha256": "319b993e28efd68cdfae68045fb315063c1ccb8b3ddab4b37d3947d9c4374f0e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Basename-2.86-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-Path-2.18-523.azl4.noarch.rpm": {
+        "sha256": "f97c9b991032c982118e7cd4f7f0d76aa0513bcadcdbb951e991a5ff611b85d3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Path-2.18-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-Temp-0.231.100-523.azl4.noarch.rpm": {
+        "sha256": "66836dffdf98f4ba1c24eae35fc5fbf4c9fdd31979dbb6dc4ef9c2fc405839f9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-Temp-0.231.100-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-File-stat-1.14-530.azl4.noarch.rpm": {
+        "sha256": "baafb5366fe0e045e5d070cd0bded9ca16d5665869249ad63b65364677d8b04e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-File-stat-1.14-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-FileHandle-2.05-530.azl4.noarch.rpm": {
+        "sha256": "71885f69b415a5e3a61d00c15dfb38377ef33daa87e360c2f0c82bea88ad6abc",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-FileHandle-2.05-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Getopt-Long-2.58-523.azl4.noarch.rpm": {
+        "sha256": "52f78514553620c8e400793a4f17c608bfeb0ca079932c4960f6011d40e6eedb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Getopt-Long-2.58-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Getopt-Std-1.14-530.azl4.noarch.rpm": {
+        "sha256": "32c7a1de407b906bcd26012be1a774a7c604b5f8f9f025d1c6e0d611794006da",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Getopt-Std-1.14-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-HTTP-Tiny-0.096-5.azl4.noarch.rpm": {
+        "sha256": "0715c676ba023198b1357fa356a80ea3ed7a42caac59beb0ee5d017362488a65",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-HTTP-Tiny-0.096-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-IO-1.55-530.azl4.x86_64.rpm": {
+        "sha256": "81c7841868207ec11e15fab4277930623d3e2aae85af2f4d853522cf3d0c90ff",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-1.55-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-IO-Socket-IP-0.43-524.azl4.noarch.rpm": {
+        "sha256": "206e748feefeb443de21f5d3ddf232fac49dae1a52cce6b86bf9d9a22f3dcf41",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-Socket-IP-0.43-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-IO-Socket-SSL-2.095-5.azl4.noarch.rpm": {
+        "sha256": "1a6d06f77e0f8dfa2e4af0d9dd92f3058803577ac8557994b5c80d6edc42819a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IO-Socket-SSL-2.095-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-IPC-Open3-1.24-530.azl4.noarch.rpm": {
+        "sha256": "0564dc23d09a6ce61a4f403936a296d361b43fa838c1c515dafc60ee893b9d70",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-IPC-Open3-1.24-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-MIME-Base32-1.303-27.azl4.noarch.rpm": {
+        "sha256": "545c2ac641b07da618ae0b5869b1e566ff7d5f81f77faec06ad1a6cfe38a7ab6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-MIME-Base32-1.303-27.azl4.noarch.rpm"
+      },
+      "rpms/perl-MIME-Base64-3.16-523.azl4.x86_64.rpm": {
+        "sha256": "b7cb8b6272f0d4829ee563841148d194ed5ce6c2e09417899c87b09581f5142e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-MIME-Base64-3.16-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Net-SSLeay-1.94-14.azl4.x86_64.rpm": {
+        "sha256": "5e70e91ce13ca865fccbc886e038ae4088eb8117843a4a85904ae1672fd66590",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Net-SSLeay-1.94-14.azl4.x86_64.rpm"
+      },
+      "rpms/perl-POSIX-2.23-530.azl4.x86_64.rpm": {
+        "sha256": "991ae6146a550004ec4a65678f4010924c853f4fd6bdc85110deb66b2c3901ec",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-POSIX-2.23-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-PathTools-3.94-523.azl4.x86_64.rpm": {
+        "sha256": "7fe53644fa94145c8d31a46be3e0d1c5f651ecdb7f3748d4460266e65b0fcc2d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-PathTools-3.94-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Pod-Escapes-1.07-523.azl4.noarch.rpm": {
+        "sha256": "369a6e1b6c6a4d7034d5b72fb3174c7e0ba48ea07d52f1edfd4b2bbed3979fb2",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Escapes-1.07-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Perldoc-3.28.01-524.azl4.noarch.rpm": {
+        "sha256": "c287f272bb2369597095d1897e704a7831c8686b65bdbc3e73186cf40b86bef5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Perldoc-3.28.01-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Simple-3.47-6.azl4.noarch.rpm": {
+        "sha256": "654cb90d5b9baca0e17e3671e0832e7266981667b906071bbd1619aff035dc4f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Simple-3.47-6.azl4.noarch.rpm"
+      },
+      "rpms/perl-Pod-Usage-2.05-523.azl4.noarch.rpm": {
+        "sha256": "08798048b355e01fad497e4592ce01ab068cc771eb46b5d7c299fe26c25b9807",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Pod-Usage-2.05-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Scalar-List-Utils-1.70-4.azl4.x86_64.rpm": {
+        "sha256": "d2f84643aea8633b99ac71d142187232a57bc84d867fac2f3e08a562fae1bbec",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Scalar-List-Utils-1.70-4.azl4.x86_64.rpm"
+      },
+      "rpms/perl-SelectSaver-1.02-530.azl4.noarch.rpm": {
+        "sha256": "adb36c701b16242e05e57c2058682a340db36cd04334a7c5c16bd36e5f48d0f3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-SelectSaver-1.02-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Socket-2.043-5.azl4.x86_64.rpm": {
+        "sha256": "8236d688034f8338211fcecdc82596fc3290b8be9598f9487798a615232228c9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Socket-2.043-5.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Storable-3.37-524.azl4.x86_64.rpm": {
+        "sha256": "d5a0af18f54388bacc831badb136e2142805e9569a6d8df1c5ee050fafe96f66",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Storable-3.37-524.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Symbol-1.09-530.azl4.noarch.rpm": {
+        "sha256": "9f70320b8597cd84ae488323adb88a1d9660f387b7654cde8907ed427af2df14",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Symbol-1.09-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-Term-ANSIColor-5.01-524.azl4.noarch.rpm": {
+        "sha256": "f426d62b2b796c9b8e0bcef4205e37a7612ec87f662ab57c82d890fcc86b587a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Term-ANSIColor-5.01-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-Term-Cap-1.18-523.azl4.noarch.rpm": {
+        "sha256": "7ee7a1f0240f24215fd158ba56f83b20981172e4a026ba89684831dcdf3e4bd1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Term-Cap-1.18-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Text-ParseWords-3.31-523.azl4.noarch.rpm": {
+        "sha256": "ed54d42328946ac38696b4c2ce56a999b41781d9f7395d508ec69cccfed6bec2",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Text-ParseWords-3.31-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Text-Tabs+Wrap-2024.001-523.azl4.noarch.rpm": {
+        "sha256": "627075d6ceeba15ab0cb07d70c0c1e093d38d519a70992ee4e7edd7f9bd50fe4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Text-Tabs+Wrap-2024.001-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-Time-HiRes-1.9778-523.azl4.x86_64.rpm": {
+        "sha256": "d91837b1b0bcc0d7ea7ba46f59030eb779c1520711f80aa0df34f51615f986fb",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Time-HiRes-1.9778-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-Time-Local-1.350-523.azl4.noarch.rpm": {
+        "sha256": "9aedf968cadfc58e313c4924391da383e670b370fa88a0cbb3c503bd07d8c93c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Time-Local-1.350-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-URI-5.36-5.azl4.noarch.rpm": {
+        "sha256": "9f7e4cd40142756ed7d26dfe18868308dca5a202045da70ede9a3911506ff8ce",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-URI-5.36-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-Unicode-Normalize-1.32-523.azl4.x86_64.rpm": {
+        "sha256": "3ca2853beed87b392c625bbb507a9e17c026e56ed90f0c0141d1392b24859942",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-Unicode-Normalize-1.32-523.azl4.x86_64.rpm"
+      },
+      "rpms/perl-base-2.27-530.azl4.noarch.rpm": {
+        "sha256": "dcf1b2dbf878c1ec5e8d0d9a4c3b7d419a34a6889e5a48df43259328daf54c80",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-base-2.27-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-constant-1.33-524.azl4.noarch.rpm": {
+        "sha256": "9308c853e3b26034c6917072c83d98b2acc90aec36fb3539154386c2fa053b0f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-constant-1.33-524.azl4.noarch.rpm"
+      },
+      "rpms/perl-if-0.61.000-530.azl4.noarch.rpm": {
+        "sha256": "9d727ee69d07e06867656334c4f4119a23d7fdb4b94e8a852783fad6805c64f9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-if-0.61.000-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-interpreter-5.42.3-530.azl4.x86_64.rpm": {
+        "sha256": "54a856edc73436d5297f3d90013084c334e39057a51c7e41bcb42ed951006574",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-interpreter-5.42.3-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-libnet-3.16-5.azl4.noarch.rpm": {
+        "sha256": "3c14c17238e2698ec072bedd237cfc2cdb5100a8b1f6264c0013789b98482d57",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-libnet-3.16-5.azl4.noarch.rpm"
+      },
+      "rpms/perl-libs-5.42.3-530.azl4.x86_64.rpm": {
+        "sha256": "b9abbbcd8f28b68ac080b591dcc64424ebefcf28059bf2b3c41dbbb463c1e6a1",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-libs-5.42.3-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-locale-1.13-530.azl4.noarch.rpm": {
+        "sha256": "3a5387736049514a416254c9bd54d780c6266c334c5900ae92d90445a79e541f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-locale-1.13-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-mro-1.29-530.azl4.x86_64.rpm": {
+        "sha256": "6a6d7068581c3ab5df501a1df2f5b5448ebc9fdf807daac9cb36d3fbcbb6d7b7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-mro-1.29-530.azl4.x86_64.rpm"
+      },
+      "rpms/perl-overload-1.40-530.azl4.noarch.rpm": {
+        "sha256": "cb5631828b32dc1ef81e6f81ed7beebb0b3577fae89b7413f5ba888511a31607",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-overload-1.40-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-overloading-0.02-530.azl4.noarch.rpm": {
+        "sha256": "ccbad58be5ef3b5445925ae93e50e7f02ed8e66a2ecd86315974cc7e9349766e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-overloading-0.02-530.azl4.noarch.rpm"
+      },
+      "rpms/perl-parent-0.244-523.azl4.noarch.rpm": {
+        "sha256": "bdd9d81150d2993e8e0d96d9f861a27bdcba6fe0dcd600560c1235bb85ccb6af",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-parent-0.244-523.azl4.noarch.rpm"
+      },
+      "rpms/perl-podlators-6.0.2-525.azl4.noarch.rpm": {
+        "sha256": "b766fad4bc1869b23b7d604a000a17ce670e751b119f7a1fd1582ea21ce186e5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-podlators-6.0.2-525.azl4.noarch.rpm"
+      },
+      "rpms/perl-vars-1.05-530.azl4.noarch.rpm": {
+        "sha256": "31e7e31ae1703b2fd2b6eafc3fe27d58e9550b2ae3ab593c1d226dfd785e0d79",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/perl-vars-1.05-530.azl4.noarch.rpm"
+      },
+      "rpms/pkgconf-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "1506bc813f12741a7556d754f11c1501f4228e5ea8547ef0dfa1e83a1837fdd8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/pkgconf-m4-2.3.0-6.azl4.noarch.rpm": {
+        "sha256": "1e7d8504b2f73c325d1701ffe2b5809b61fff2d27b7452af864d307e4b801b07",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-m4-2.3.0-6.azl4.noarch.rpm"
+      },
+      "rpms/pkgconf-pkg-config-2.3.0-6.azl4.x86_64.rpm": {
+        "sha256": "7f37e535994dd341a2ba0fdbac60e3dbdf11eff7c13c217ef0cfa35c5c3de6e7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pkgconf-pkg-config-2.3.0-6.azl4.x86_64.rpm"
+      },
+      "rpms/procps-ng-4.0.4-7.azl4.1.x86_64.rpm": {
+        "sha256": "ed1cdd8e3ad2dcd0fd127284b92e461880d52dee806d671b726403f6581a3f71",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/procps-ng-4.0.4-7.azl4.1.x86_64.rpm"
+      },
+      "rpms/readline-8.3-5.azl4.x86_64.rpm": {
+        "sha256": "936687f7ba27546e50a98b6158ccfd31f65aabe239e777a224b2a9b565239780",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/r/readline-8.3-5.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "5f16be91d85224f7dc51477ea0e8580c3018fb5e346e4c54380a37771c7d0609",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-pam-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "0e57bad1ffbd208c90ac33be5e99e7723c7e45725531befbad19819300f7eaf5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-pam-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-shared-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "942ae02a14eeb26bdaf924f5f2a2b3bb9cd262869460094726ee7e00d75127c6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-shared-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-udev-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "16c3a19f64696e3f5cb6c8f304dbdd2a4b0c7bbff776999e2de5166aa76bec2a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-udev-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/tar-1.35-13.azl4.x86_64.rpm": {
+        "sha256": "a883b5475257392759bce1635fa0676e51ef600f2eb698651cdd62a486b16782",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/t/tar-1.35-13.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "aa9ba76289cd42f86369824c051cdfbee7f1cf00030f0a9519f290a8940da022",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-core-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "38e18a4b92c6d85295fa244007d59e64a2dd2ca465cd6c8234899c595c9e933f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-core-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/which-2.23-6.azl4.x86_64.rpm": {
+        "sha256": "1005b2b84047ff6f92910867538c22ff86ee51323307ef0542baa26223d1bbd8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/w/which-2.23-6.azl4.x86_64.rpm"
+      },
+      "rpms/xz-5.8.4-6.azl4.x86_64.rpm": {
+        "sha256": "43ae7c309333d3f70eb380158f8b86ddd82ee9e3b28b68e1e82802591380fd31",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/x/xz-5.8.4-6.azl4.x86_64.rpm"
+      },
+      "rpms/zlib-ng-compat-devel-2.3.3-6.azl4.x86_64.rpm": {
+        "sha256": "8c66f279bff73e8671f17f3efbd0fa0464a622a5a96a3b4d8783df7e15afc9e9",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/z/zlib-ng-compat-devel-2.3.3-6.azl4.x86_64.rpm"
+      },
+      "rpms/zstd-1.5.7-5.azl4.x86_64.rpm": {
+        "sha256": "36da8d849315bf9e2a439c44a92e8868458b13fc2b45fb17b55464cb62102aac",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/z/zstd-1.5.7-5.azl4.x86_64.rpm"
+      },
+      "vendor-rpm-key.asc": {
+        "sha256": "1092f37ec429e58bf9c7f898df17c3c32eb2ce3c4c037afb8ffe2d2b42e16e89",
+        "url": "https://raw.githubusercontent.com/microsoft/azurelinux/b9a7905d622f9376a54ea5e83ecade5afda5b3d1/base/comps/azurelinux-repos/RPM-GPG-KEY-azurelinux-4.0-primary"
+      }
+    },
+    "azure4-ssm": {
+      "amazon-ssm-agent.asc": {
+        "key": "fixtures/aws-key-ssm-agent.asc",
+        "sha256": "aaa3f054d9c0fb037e3e110e213cf721392429baa4a65c9e5e8b558b64c80fba"
+      },
+      "amazon-ssm-agent.rpm": {
+        "sha256": "83832f4ca851ff59117063436edbc647f81eeda4b501db83f11814a9cb07d736",
+        "url": "https://s3.ap-northeast-1.amazonaws.com/amazon-ssm-ap-northeast-1/3.3.5828.0/linux_amd64/amazon-ssm-agent.rpm"
+      },
+      "amazon-ssm-agent.rpm.sig": {
+        "sha256": "1d653732d35d707be0b00bb762a4667a2d172cbe6519adb05a81a56adb1556ce",
+        "url": "https://s3.ap-northeast-1.amazonaws.com/amazon-ssm-ap-northeast-1/3.3.5828.0/linux_amd64/amazon-ssm-agent.rpm.sig"
+      },
+      "rpms/authselect-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "f03b850d5ba9c81f6806832f7cf32a1b6871e5caa7e74ecefb990cd381155c8a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/authselect-libs-1.6.2-5.azl4.x86_64.rpm": {
+        "sha256": "fb38a3f4f4adbe76aefde785423d29ccc3e7a9150c122b4d5c95b4f1ae74874a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/a/authselect-libs-1.6.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/cracklib-2.10.3-2.azl4.x86_64.rpm": {
+        "sha256": "93e24ea48496706b459c39b936ac4f45e409b086b8eb5527c6895726e31fd3a7",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cracklib-2.10.3-2.azl4.x86_64.rpm"
+      },
+      "rpms/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm": {
+        "sha256": "174204d960b7076b3a466088ad52233d608cd56173c244a19857b7b20b7c4b34",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cryptsetup-libs-2.8.7-2.azl4.x86_64.rpm"
+      },
+      "rpms/cyrus-sasl-lib-2.1.28-36.azl4.x86_64.rpm": {
+        "sha256": "da488c54d6e09be993aebd8087c1c07f5c5ad832891c93c377d34be580136125",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/c/cyrus-sasl-lib-2.1.28-36.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-1.16.2-2.azl4.x86_64.rpm": {
+        "sha256": "18235fcc68b1f7559608b67b71b6f163ed30da4a9e8e659669352029d8107a41",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-1.16.2-2.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-broker-37-5.azl4.x86_64.rpm": {
+        "sha256": "4e26f4a2853b32faf8667438b896b01eda48026a5f897b54961fb62d75385c2c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-broker-37-5.azl4.x86_64.rpm"
+      },
+      "rpms/dbus-common-1.16.2-2.azl4.noarch.rpm": {
+        "sha256": "d113f6b0feccfccb2f74a3d90d81057db302bcf692a68b691b46bcd52f619545",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/dbus-common-1.16.2-2.azl4.noarch.rpm"
+      },
+      "rpms/device-mapper-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "8f9001be12a4d11f3771cb8a461a1861c535a2c2dbf0d50c731935ea0a6494f8",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm": {
+        "sha256": "195478b3175c3986dfb35aedf969c6219926d10445b37b16221171cd4ffe55b6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/d/device-mapper-libs-1.02.208-5.azl4.x86_64.rpm"
+      },
+      "rpms/expat-2.9.0-2.azl4.x86_64.rpm": {
+        "sha256": "2ba11a611346b25b836c4315d4028f5794acb811d1372b7172b1afcd1969b4f3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/e/expat-2.9.0-2.azl4.x86_64.rpm"
+      },
+      "rpms/gawk-5.3.2-5.azl4.x86_64.rpm": {
+        "sha256": "1df4c6e59a01319818a29b76dd3df33b9daa6b2889d9e0f715dc9b8810ae2753",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gawk-5.3.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "13c08b0f33888d38d8693eb80f10695f84c17c84adbd8fda4b7d9e60ef7a5bc4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/gdbm-libs-1.23-13.azl4.x86_64.rpm": {
+        "sha256": "b5d3484f73e094d09fbdb4f7fd143e8754f36f5f04cf96def31f5991384e63a4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gdbm-libs-1.23-13.azl4.x86_64.rpm"
+      },
+      "rpms/gmp-6.3.0-7.azl4.x86_64.rpm": {
+        "sha256": "6f671581ed0e63cba559dd45d69b7e628b82f0c59a585354b18d320565fed10e",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gmp-6.3.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "55b3df6b28e57990c49cb5989faa5b3db5f34f80f1e8b81ede45173caab4ad9a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-dirmngr-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "6030e3ec9da45ef4950ad2a82c5a45a697b265e37c9cf3dd1eed81fc225fe220",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-dirmngr-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-gpg-agent-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "00b828d23aeb4d531a8ebadca46fe849f6b51c58baee098cda9766f1c643ed98",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-gpg-agent-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-gpgconf-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "919e1b190b5e8f11a3e0e9770c3344719ab6651e04ec5a1ded300b1e5e4b1c76",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-gpgconf-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-keyboxd-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "1c8e327f999ec15e6c16e92da320d42bab9cdf646687b2c3ab6d10a09d0f7e5d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-keyboxd-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnupg2-verify-2.4.9-8.azl4.x86_64.rpm": {
+        "sha256": "e260e06b60c851a5870840fb041bff2aed8054464e655bf2d1909677a53f6d40",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnupg2-verify-2.4.9-8.azl4.x86_64.rpm"
+      },
+      "rpms/gnutls-3.8.14-1.azl4.x86_64.rpm": {
+        "sha256": "40cca854613d83e943b5c86bbe0a64b50689eb2c86e27efbed35f281fb9dd12c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gnutls-3.8.14-1.azl4.x86_64.rpm"
+      },
+      "rpms/gzip-1.13-9.azl4.x86_64.rpm": {
+        "sha256": "415b22ae5b8cd51342872d4fd0f506eca798c0ca9c546b97bf48919cc1e25cb4",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/g/gzip-1.13-9.azl4.x86_64.rpm"
+      },
+      "rpms/jq-1.8.2-1.azl4.x86_64.rpm": {
+        "sha256": "f3c1b9f72346a5fdbcb9ccc07e29e61d6bc3b84f8daf8172b400c0062ad26b11",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/j/jq-1.8.2-1.azl4.x86_64.rpm"
+      },
+      "rpms/libassuan-2.5.7-7.azl4.x86_64.rpm": {
+        "sha256": "fe77870b48d43ae97aeda5777cbb46d2a966037832b59537bc5052199aca5d19",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libassuan-2.5.7-7.azl4.x86_64.rpm"
+      },
+      "rpms/libevent-2.1.13-5.azl4.x86_64.rpm": {
+        "sha256": "1ed88c11e390cacbb38965adb6339356ecb98a85edd2c02ee91f8857374a962f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libevent-2.1.13-5.azl4.x86_64.rpm"
+      },
+      "rpms/libfdisk-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "556506329d0f00dba83b0418749c8caf370b3781d71ebef94a0fb74420371000",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libfdisk-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libgcrypt-1.11.1-9.azl4.x86_64.rpm": {
+        "sha256": "7a231c2bf09a889d3191e8b31f184088a82e4ea6348bbc45c05ab298d0df3a73",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libgcrypt-1.11.1-9.azl4.x86_64.rpm"
+      },
+      "rpms/libgpg-error-1.55-5.azl4.x86_64.rpm": {
+        "sha256": "d48daf957c1e91136fc3841f86b573b3ab3c41f6e452746c7484b314810ad63c",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libgpg-error-1.55-5.azl4.x86_64.rpm"
+      },
+      "rpms/libksba-1.6.7-7.azl4.x86_64.rpm": {
+        "sha256": "6b4eae13e23ae1e88d2f8141cb4021bea10b1950eaeabe0775180a7aeffba582",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libksba-1.6.7-7.azl4.x86_64.rpm"
+      },
+      "rpms/liblastlog2-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "18f086553746a276a5cd039eb5c41a2998c511ee32d5f6fc8a732855325f6a6a",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/liblastlog2-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/libnsl2-2.0.1-4.azl4.x86_64.rpm": {
+        "sha256": "48089bd9fb241179f18188aa0703bb0ee1f12fa4f6bf03a6972b7e8ef07f37fa",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libnsl2-2.0.1-4.azl4.x86_64.rpm"
+      },
+      "rpms/libpwquality-1.4.5-18.azl4.x86_64.rpm": {
+        "sha256": "8dd645312bc94eb7a31151b477d04ca2ae6d1a508b2c4e923b49c66e1c2a6d9d",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libpwquality-1.4.5-18.azl4.x86_64.rpm"
+      },
+      "rpms/libseccomp-2.6.0-7.azl4.x86_64.rpm": {
+        "sha256": "d5f9810730d3f40fa8986cf32bc413b00b5df7624012f72a56151ebfb805e024",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libseccomp-2.6.0-7.azl4.x86_64.rpm"
+      },
+      "rpms/libtirpc-1.3.7-5.azl4.x86_64.rpm": {
+        "sha256": "204c313bae9b6fe9a0d657853d896b367957f1077116dda23ddadad08cd7facf",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libtirpc-1.3.7-5.azl4.x86_64.rpm"
+      },
+      "rpms/libtool-ltdl-2.5.4-12.azl4.x86_64.rpm": {
+        "sha256": "268d5111927a39e9966e3640112987bba342c2aee69ae9cc66dece2c21625645",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libtool-ltdl-2.5.4-12.azl4.x86_64.rpm"
+      },
+      "rpms/libusb1-1.0.30-2.azl4.x86_64.rpm": {
+        "sha256": "0eca16b95d9d921819c594509780de685c133faec353f5455026e02701a5aaf0",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/l/libusb1-1.0.30-2.azl4.x86_64.rpm"
+      },
+      "rpms/mpfr-4.2.2-5.azl4.x86_64.rpm": {
+        "sha256": "41970ea0e08ca22b363874f5066918ec5fbba3442a8c5efc7f70d0e15344b768",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/m/mpfr-4.2.2-5.azl4.x86_64.rpm"
+      },
+      "rpms/nettle-3.10.1-5.azl4.x86_64.rpm": {
+        "sha256": "928853ebe9dc9d30cdfd35c674de75ff2cb973752cb4aa826dedf5ea6421b07b",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/n/nettle-3.10.1-5.azl4.x86_64.rpm"
+      },
+      "rpms/npth-1.8-6.azl4.x86_64.rpm": {
+        "sha256": "b7957fb1dd4cb9bd2c618a32ba83a97c2e67a6b28c95ef8a5124d012403967ac",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/n/npth-1.8-6.azl4.x86_64.rpm"
+      },
+      "rpms/oniguruma-6.9.10-3.azl4.x86_64.rpm": {
+        "sha256": "5da1b551f31dc06656266e422e2e034ccff5122f7ad50eed5e0ca6cb949ed2d3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/oniguruma-6.9.10-3.azl4.x86_64.rpm"
+      },
+      "rpms/openldap-2.6.14-5.azl4.x86_64.rpm": {
+        "sha256": "51b8ae60845c2ce13f5c31c52e1e501acb5fcdda906d56812d0806cd92493bc0",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/o/openldap-2.6.14-5.azl4.x86_64.rpm"
+      },
+      "rpms/pam-1.7.1-12.azl4.x86_64.rpm": {
+        "sha256": "a6d4a2f736ef413e88a74bca7ea7cf214be5bcf03099a40ea0ee78fe122e2aa3",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/p/pam-1.7.1-12.azl4.x86_64.rpm"
+      },
+      "rpms/readline-8.3-5.azl4.x86_64.rpm": {
+        "sha256": "936687f7ba27546e50a98b6158ccfd31f65aabe239e777a224b2a9b565239780",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/r/readline-8.3-5.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "5f16be91d85224f7dc51477ea0e8580c3018fb5e346e4c54380a37771c7d0609",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-pam-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "0e57bad1ffbd208c90ac33be5e99e7723c7e45725531befbad19819300f7eaf5",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-pam-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/systemd-shared-258.11-6.azl4.x86_64.rpm": {
+        "sha256": "942ae02a14eeb26bdaf924f5f2a2b3bb9cd262869460094726ee7e00d75127c6",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/s/systemd-shared-258.11-6.azl4.x86_64.rpm"
+      },
+      "rpms/tpm2-tss-4.1.5-1.azl4.x86_64.rpm": {
+        "sha256": "84545ebba8c09c1048445e82a96fee469d897d8d9d730cd3925f9194859f3d83",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/t/tpm2-tss-4.1.5-1.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "aa9ba76289cd42f86369824c051cdfbee7f1cf00030f0a9519f290a8940da022",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "rpms/util-linux-core-2.41.6-2.azl4.x86_64.rpm": {
+        "sha256": "38e18a4b92c6d85295fa244007d59e64a2dd2ca465cd6c8234899c595c9e933f",
+        "url": "https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/Packages/u/util-linux-core-2.41.6-2.azl4.x86_64.rpm"
+      },
+      "vendor-rpm-key.asc": {
+        "sha256": "1092f37ec429e58bf9c7f898df17c3c32eb2ce3c4c037afb8ffe2d2b42e16e89",
+        "url": "https://raw.githubusercontent.com/microsoft/azurelinux/b9a7905d622f9376a54ea5e83ecade5afda5b3d1/base/comps/azurelinux-repos/RPM-GPG-KEY-azurelinux-4.0-primary"
+      }
+    }
+  },
+  "schema": 1
+}

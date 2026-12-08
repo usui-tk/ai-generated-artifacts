@@ -1,0 +1,53 @@
+{
+  "arch": "x86_64",
+  "hostname": "photon-ami",
+  "disk": "$ISOAMI_INSTALL_DISK",
+  "bootmode": "efi",
+  "partition_type": "gpt",
+  "partitions": [
+    {
+      "mountpoint": "/",
+      "size": 0,
+      "filesystem": "ext4"
+    }
+  ],
+  "linux_flavor": "linux",
+  "packages": [
+    "minimal",
+    "linux",
+    "cloud-init",
+    "sudo",
+    "openssh-server",
+    "ca-certificates",
+    "curl",
+    "dracut",
+    "util-linux",
+    "initramfs"
+  ],
+  "ui": false,
+  "live": true,
+  "password": {
+    "crypted": true,
+    "text": "*",
+    "age": -1
+  },
+  "preinstall": [
+    "#!/bin/bash",
+    "ISOAMI_INSTALL_DISK=$(/bin/bash /mnt/ks/install-pre.sh) || ISOAMI_INSTALL_DISK=/dev/null",
+    "export ISOAMI_INSTALL_DISK"
+  ],
+  "search_path": [
+    "/mnt/ks"
+  ],
+  "postinstallscripts": [
+    "install-post.sh"
+  ],
+  "additional_files": [
+    {
+      "/mnt/ks/auto-prepare.sh": "/tmp/isoami-auto-prepare.sh",
+      "/mnt/ks/auto-prepare.service": "/tmp/isoami-auto-prepare.service",
+      "/mnt/ks/INSTALL_NONCE": "/tmp/isoami-install-nonce"
+    }
+  ],
+  "eject_cdrom": false
+}

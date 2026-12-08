@@ -1,0 +1,35 @@
+[isoami-ol10-baseos]
+name=Oracle Linux 10 BaseOS Latest x86_64
+baseurl=https://yum.oracle.com/repo/OracleLinux/OL10/baseos/latest/x86_64/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-oracle
+sslverify=1
+skip_if_unavailable=0
+metadata_expire=never
+timeout=45
+retries=3
+
+[isoami-ol10-appstream]
+name=Oracle Linux 10 AppStream x86_64
+baseurl=https://yum.oracle.com/repo/OracleLinux/OL10/appstream/x86_64/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-oracle
+sslverify=1
+skip_if_unavailable=0
+metadata_expire=never
+timeout=45
+retries=3
+
+[isoami-ol10-uekr8]
+name=Oracle Linux 10 UEK Release 8 x86_64
+baseurl=https://yum.oracle.com/repo/OracleLinux/OL10/UEKR8/x86_64/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-oracle
+sslverify=1
+skip_if_unavailable=0
+metadata_expire=never
+timeout=45
+retries=3

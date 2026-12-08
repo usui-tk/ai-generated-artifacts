@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "host_profile": "amazon-linux/2023",
+  "profile": "azure-linux/4.0",
+  "run_id": "azure-linux-4-build-001",
+  "work_root": "runs",
+  "iso": {
+    "path": "media/AzureLinux-4-x86_64.iso"
+  },
+  "qemu": {},
+  "guest": {
+    "rpm_dir": "guest-inputs/rpms",
+    "source_archive": "guest-inputs/ena-2.18.0.tar.gz",
+    "ssm_agent_dir": null,
+    "aws_cli_dir": null
+  }
+}

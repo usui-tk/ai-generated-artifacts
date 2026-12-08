@@ -1,0 +1,17 @@
+[photon-release]
+name=Official Photon OS 5.0 release
+baseurl=https://packages.broadcom.com/photon/5.0/photon_release_5.0_x86_64/
+gpgkey=file:///etc/iso-ami/VMWARE-RPM-GPG-KEY-4096
+gpgcheck=1
+sslverify=1
+enabled=1
+skip_if_unavailable=0
+
+[photon-updates]
+name=Official Photon OS 5.0 updates
+baseurl=https://packages.broadcom.com/photon/5.0/photon_updates_5.0_x86_64/
+gpgkey=file:///etc/iso-ami/VMWARE-RPM-GPG-KEY-4096
+gpgcheck=1
+sslverify=1
+enabled=1
+skip_if_unavailable=0

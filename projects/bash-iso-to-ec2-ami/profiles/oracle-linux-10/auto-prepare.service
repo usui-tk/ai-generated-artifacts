@@ -1,0 +1,15 @@
+[Unit]
+Description=Prepare the Oracle Linux disk for Amazon EC2
+DefaultDependencies=no
+After=multi-user.target local-fs.target network-online.target selinux-autorelabel.service cloud-init.target cloud-final.service sshd.service
+Wants=network-online.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/libexec/iso-ami/auto-prepare.sh
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

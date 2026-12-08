@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "host_profile": "amazon-linux/2023",
+  "profile": "azure-linux/4.0",
+  "run_id": "azure-linux-4-auto-repo-001",
+  "work_root": "runs",
+  "iso": {
+    "path": "media/AzureLinux-4-x86_64.iso"
+  },
+  "qemu": {},
+  "guest": {},
+  "automation": {
+    "install_timeout_seconds": 7200,
+    "prepare_timeout_seconds": 3600,
+    "verify_timeout_seconds": 900
+  },
+  "aws": {
+    "account_id": "REPLACE_WITH_12_DIGITS",
+    "region": "ap-northeast-1",
+    "bucket": "replace-with-private-bucket",
+    "prefix": "iso-to-ec2-ami",
+    "role_name": "vmimport",
+    "timeout_seconds": 1800,
+    "image": {
+      "imds_support": "v2.0",
+      "record_component_versions": true
+    }
+  }
+}

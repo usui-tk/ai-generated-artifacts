@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "profile_id": "azure-linux/4.0",
+  "image": "mcr.microsoft.com/azurelinux/core@sha256:96b2ae09f11833557569faaa75d4b8690eaaa08bc003298046785683418a1085",
+  "inventory_sha256": "0e061d567633d3892737e620c339a512a81e3d10f0c079449ebdce49dc4e78be",
+  "inventory_rows": 81,
+  "repositories": [
+    "isoami-azurelinux-base"
+  ],
+  "overrides": [
+    {
+      "name": "azurelinux-release-container",
+      "arch": "noarch",
+      "action": "map",
+      "target": "azurelinux-release.noarch",
+      "reason": "Keep the Azure Linux ISO release variant and use its systemd and OS release configuration."
+    },
+    {
+      "name": "azurelinux-release-identity-container",
+      "arch": "noarch",
+      "action": "map",
+      "target": "azurelinux-release-identity-basic.noarch",
+      "reason": "Keep the identity installed by the Azure Linux ISO. Its identity capability conflicts with the OCI container identity."
+    },
+    {
+      "name": "systemd-standalone-sysusers",
+      "arch": "x86_64",
+      "action": "map",
+      "target": "systemd-sysusers.x86_64",
+      "reason": "Use the native VM package that provides systemd-sysusers and owns the application file."
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private input bucket and service role for ISO-to-EC2 AMI deployments
+Parameters:
+  BucketName:
+    Type: String
+    AllowedPattern: '(?!.*\.\.)(?![0-9]+(\.[0-9]+){3}$)(?!xn--|sthree-|amzn-s3-demo-)(?!.*(-s3alias|--ol-s3|\.mrap|--x-s3|--table-s3)$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  ObjectPrefix:
+    Type: String
+    Default: iso-to-ec2-ami
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9_.-]{0,79}'
+  ImportRoleName:
+    Type: String
+    Default: vmimport
+    AllowedPattern: '[A-Za-z0-9+=,.@_-]{1,64}'
+  KmsKeyArn:
+    Type: String
+    Default: ''
+    Description: Optional key ARN for encrypted VM Import/Export snapshots.
+    AllowedPattern: '(^$|^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$)'
+Conditions:
+  UseKmsKey: !Not [!Equals [!Ref KmsKeyArn, '']]
+Resources:
+  ImportBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortAbandonedUploads
+            Prefix: !Sub '${ObjectPrefix}/'
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+  ImportBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref ImportBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTransportEncryption
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ImportBucket.Arn
+              - !Sub '${ImportBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+                aws:PrincipalIsAWSService: 'false'
+  ImportRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref ImportRoleName
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: vmie.amazonaws.com
+            Action: 'sts:AssumeRole'
+            Condition:
+              StringEquals:
+                'sts:ExternalId': vmimport
+      Policies:
+        - PolicyName: ReadImagesAndManageSnapshots
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 's3:GetBucketLocation'
+                  - 's3:ListBucket'
+                Resource: !GetAtt ImportBucket.Arn
+              - Effect: Allow
+                Action: 's3:GetObject'
+                Resource: !Sub '${ImportBucket.Arn}/${ObjectPrefix}/*'
+              - Effect: Allow
+                Action:
+                  - 'ec2:ModifySnapshotAttribute'
+                  - 'ec2:CopySnapshot'
+                  - 'ec2:RegisterImage'
+                  - 'ec2:Describe*'
+                Resource: '*'
+              - !If
+                - UseKmsKey
+                - Effect: Allow
+                  Action:
+                    - 'kms:CreateGrant'
+                    - 'kms:Decrypt'
+                    - 'kms:DescribeKey'
+                    - 'kms:Encrypt'
+                    - 'kms:GenerateDataKey*'
+                    - 'kms:ReEncrypt*'
+                  Resource: !Ref KmsKeyArn
+                - !Ref 'AWS::NoValue'
+Outputs:
+  Bucket:
+    Value: !Ref ImportBucket
+  Prefix:
+    Value: !Ref ObjectPrefix
+  Role:
+    Value: !Ref ImportRole
+  RoleArn:
+    Value: !GetAtt ImportRole.Arn

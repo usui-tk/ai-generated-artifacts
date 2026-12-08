@@ -1,0 +1,36 @@
+---
+doc-provenance:
+  layer-1-format: 1.0.0
+  layer-2-template: 1.3.0
+  rendered: 2026-12-08
+---
+# Changelog
+
+All notable changes to `ISO-to-EC2 AMI Builder` are documented in this file.
+
+The format is based on
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+Versions use [Semantic Versioning](https://semver.org/), reported by
+`build-iso-to-ec2-ami.sh --version`.
+
+This CHANGELOG is **English only** per the repository-wide
+[documentation language policy](https://github.com/usui-tk/ai-generated-artifacts/blob/main/README.md).
+
+## [Unreleased]
+
+## [0.14.0] - 2026-12-08
+
+### Added
+
+- Shared x86_64 Linux ISO-to-EC2 AMI build and publication with separate
+  local-only VMDK builds, verified guest boot evidence, private image
+  registration, and optional EC2 smoke validation. The run records private
+  diagnostic logs and identifies AWS resources for teardown.
+- Unattended Azure Linux 4.0, Oracle Linux 10, and Photon OS 5.0 profiles,
+  plus the generic interactive ISO path and configurable build-host profiles.
+- Verified installation media acquisition with an approved Metalink where
+  available, and a Photon vendor RAW archive intake for local disk diagnostics.
+- Guest preparation from official repositories using digest-locked OCI
+  inventories, source-built ENA, SSM Agent, and repository-first AWS CLI v2.
+- First-boot root volume growth for the unattended guest profiles.
+- Locked Bats tests and official guest container qualification procedures.

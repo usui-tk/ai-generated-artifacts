@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "photon-os/5.0",
+  "architecture": "x86_64",
+  "source": {
+    "role": "installed-system",
+    "format": "tar.gz",
+    "url": "https://packages.broadcom.com/photon/5.0/GA/ami/photon-ami-5.0-dde71ec57.x86_64.tar.gz",
+    "checksum_url": "https://github.com/vmware/photon/wiki/Downloading-Photon-OS#photon-os-50-ga-binaries",
+    "size_bytes": 324587884,
+    "sha512": "73f3e96922d6f6d7c279b99f1842893b89bdf9d2a3a13bea0c2fdb682b3290e54078d3f142b07c8b713a2302b8a76d6400dc32a3d0e5fd2da44b94043d9df152",
+    "member": {
+      "name": "photon-ami-5.0-dde71ec57.x86_64.raw",
+      "format": "raw",
+      "size_bytes": 8589934592
+    }
+  }
+}

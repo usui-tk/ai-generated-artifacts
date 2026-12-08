@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "amazon-linux/2027",
+  "name": "Amazon Linux 2027 public preview",
+  "status": "preview",
+  "os": {
+    "id": "amzn",
+    "version_major": "2027",
+    "arch": "x86_64"
+  },
+  "package_manager": "dnf5",
+  "packages": [
+    "bash",
+    "coreutils",
+    "findutils",
+    "grep",
+    "jq",
+    "python3",
+    "util-linux",
+    "qemu-kvm",
+    "qemu-img",
+    "passt",
+    "edk2-ovmf",
+    "xorriso",
+    "libselinux-utils",
+    "policycoreutils",
+    "policycoreutils-python-utils",
+    "selinux-policy-targeted",
+    "awscli-2"
+  ],
+  "optional_packages": [
+    "audit"
+  ],
+  "package_repositories": [
+    "amazonlinux"
+  ],
+  "aws_cli": {
+    "strategy": "native-awscli2",
+    "package": "awscli-2",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "catalog_reference": "2.36.47-1.amzn2027.0.5"
+  },
+  "paths": {
+    "qemu_system": [
+      "/usr/bin/qemu-system-x86_64",
+      "/usr/bin/qemu-kvm"
+    ],
+    "ovmf_code": [
+      "/usr/share/edk2/ovmf/OVMF_CODE.fd",
+      "/usr/share/OVMF/OVMF_CODE.fd"
+    ],
+    "ovmf_vars": [
+      "/usr/share/edk2/ovmf/OVMF_VARS.fd",
+      "/usr/share/OVMF/OVMF_VARS.fd"
+    ]
+  },
+  "selinux": {
+    "required_mode": "enforcing",
+    "vendor_default_mode": "enforcing"
+  },
+  "guest_relabel_tools": {
+    "native_rpm": null,
+    "preferred": "guest-native"
+  },
+  "notes": [
+    "Public preview began on 2026-09-03. The reference release is 2027.0.20261204.",
+    "Uses DNF5 and the standard Amazon Linux repositories. SELinux defaults to Enforcing.",
+    "The standard AWS virtualization stack lacks libguestfs, and its OVMF firmware lacks Secure Boot support. Verify UEFI boot and guest-side SELinux relabeling independently.",
+    "An end-to-end build on EC2 with this host remains unverified."
+  ],
+  "sources": [
+    "https://aws.amazon.com/about-aws/whats-new/2026/09/announcing-amazon-linux-2027/",
+    "https://docs.aws.amazon.com/linux/al2027/release-notes/relnotes-2027.0.20261204.html",
+    "https://docs.aws.amazon.com/linux/al2027/ug/virtualization-getting-started.html",
+    "https://docs.aws.amazon.com/linux/al2027/ug/virtualization.html",
+    "https://docs.aws.amazon.com/linux/al2027/ug/default-SELinux-modes-states.html",
+    "https://docs.aws.amazon.com/linux/al2027/ug/package-management.html",
+    "https://docs.aws.amazon.com/linux/al2027/release-notes/all-packages-AL2027.html"
+  ],
+  "catalog_evidence": {
+    "reference_release": "2027.0.20261204"
+  }
+}

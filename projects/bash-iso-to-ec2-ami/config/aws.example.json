@@ -1,0 +1,21 @@
+{
+  "aws": {
+    "account_id": "REPLACE_WITH_12_DIGITS",
+    "region": "ap-northeast-1",
+    "bucket": "replace-with-private-bucket",
+    "prefix": "iso-to-ec2-ami",
+    "role_name": "vmimport",
+    "timeout_seconds": 1800,
+    "image": {
+      "imds_support": "v2.0",
+      "record_component_versions": true
+    },
+    "multipart_threshold_bytes": 134217728,
+    "smoke": {
+      "subnet_id": "subnet-REPLACE",
+      "security_group_id": "sg-REPLACE",
+      "instance_type": "m8i.large",
+      "key_name": "REPLACE_WITH_EC2_KEY_PAIR"
+    }
+  }
+}

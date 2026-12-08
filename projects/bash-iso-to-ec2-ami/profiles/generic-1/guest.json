@@ -1,0 +1,36 @@
+{
+  "id": "generic/1",
+  "media": {
+    "sha256": null,
+    "source_url": null
+  },
+  "vm": {
+    "machine": "q35",
+    "accelerator": "kvm",
+    "cpu": "host",
+    "vcpus": 2,
+    "memory_mib": 4096,
+    "disk_gib": 16,
+    "firmware": "uefi",
+    "disk_bus": "virtio",
+    "console": "serial",
+    "network": "none"
+  },
+  "installer": {
+    "mode": "interactive",
+    "kickstart_file": null
+  },
+  "target": {
+    "architecture": "x86_64",
+    "boot_mode": "uefi",
+    "ena_required": true
+  },
+  "guest": {
+    "packages_file": null,
+    "identity_id": null,
+    "identity_version": null,
+    "require_cloud_init": false,
+    "prepare_script": null,
+    "source_archive": null
+  }
+}

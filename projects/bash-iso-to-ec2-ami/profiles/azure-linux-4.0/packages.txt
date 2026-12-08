@@ -1,0 +1,29 @@
+# Guest provisioning roots from Microsoft Azure Linux 4 prod/base/x86_64.
+# The automatic installer resolves this list and exact matching kernel
+# packages from signed repository metadata. For a legacy offline kit,
+# resolve transitive dependencies against the same official repository.
+cloud-init
+cloud-utils-growpart
+e2fsprogs
+lvm2
+dkms
+kernel-devel-matched
+gcc
+make
+binutils
+elfutils-libelf-devel
+kmod
+openssl
+dracut
+openssh-server
+jq
+util-linux
+libselinux-utils
+policycoreutils
+gnupg2
+curl
+iproute
+gawk
+unzip
+diffutils
+grub2-tools

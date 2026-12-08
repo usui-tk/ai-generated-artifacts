@@ -1,0 +1,12 @@
+[Unit]
+Description=Grow the Azure Linux image root filesystem
+After=local-fs.target
+ConditionPathIsReadWrite=/
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/iso-ami/grow-root.sh
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

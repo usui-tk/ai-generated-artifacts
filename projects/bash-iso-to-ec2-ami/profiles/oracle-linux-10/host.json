@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "id": "oracle-linux/10",
+  "name": "Oracle Linux 10",
+  "status": "candidate",
+  "os": {
+    "id": "ol",
+    "version_major": "10",
+    "arch": "x86_64"
+  },
+  "package_manager": "dnf",
+  "packages": [
+    "bash",
+    "coreutils",
+    "findutils",
+    "grep",
+    "jq",
+    "python3",
+    "util-linux",
+    "qemu-kvm",
+    "qemu-img",
+    "edk2-ovmf",
+    "xorriso",
+    "libselinux-utils",
+    "policycoreutils",
+    "policycoreutils-python-utils",
+    "selinux-policy-targeted",
+    "awscli2"
+  ],
+  "optional_packages": [
+    "guestfs-tools",
+    "libguestfs",
+    "audit"
+  ],
+  "package_repositories": [
+    "ol10_baseos_latest",
+    "ol10_appstream"
+  ],
+  "aws_cli": {
+    "strategy": "native-awscli2",
+    "package": "awscli2",
+    "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "alternate": {
+      "strategy": "aws-official-zip",
+      "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+    },
+    "catalog_reference": "2.33.0-1.el10_2"
+  },
+  "paths": {
+    "qemu_system": [
+      "/usr/libexec/qemu-kvm",
+      "/usr/bin/qemu-system-x86_64"
+    ],
+    "ovmf_code": [
+      "/usr/share/edk2/ovmf/OVMF_CODE.fd"
+    ],
+    "ovmf_vars": [
+      "/usr/share/edk2/ovmf/OVMF_VARS.fd"
+    ]
+  },
+  "selinux": {
+    "required_mode": "enforcing",
+    "vendor_default_mode": "enforcing"
+  },
+  "guest_relabel_tools": {
+    "native_rpm": "guestfs-tools",
+    "preferred": "guest-native"
+  },
+  "notes": [
+    "Uses the standard ol10_baseos_latest and ol10_appstream repositories for initial validation.",
+    "The Oracle KVM guide excludes nested virtualization from support. Treat this host as a validation candidate.",
+    "The package index lists awscli2 in Oracle Linux 10 x86_64 AppStream."
+  ],
+  "sources": [
+    "https://docs.oracle.com/en/operating-systems/oracle-linux/10/kvm-user/kvm-VirtualizationPackageSources.html",
+    "https://docs.oracle.com/en/operating-systems/oracle-linux/10/kvm-user/kvm-SystemRequirementsandRecommendations.html",
+    "https://yum.oracle.com/repo/OracleLinux/OL10/appstream/x86_64/index.html",
+    "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
+    "https://docs.oracle.com/en/operating-systems/oracle-linux/10/security/security-AboutSELinux.html"
+  ],
+  "nested_vendor_support": "nested-kvm-not-supported-by-oracle"
+}
