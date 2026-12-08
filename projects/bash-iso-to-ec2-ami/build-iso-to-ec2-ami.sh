@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.14.1
+readonly TOOL_VERSION=0.15.0
 
 usage() {
     cat <<'USAGE'
@@ -35,9 +35,11 @@ Usage: ./build-iso-to-ec2-ami.sh COMMAND --config FILE [OPTIONS]
   host-profiles                List build-host profiles
   host-plan --host-profile ID   Report RPMs and AWS CLI v2 installation sources
   host-check --host-profile ID  Check OS, SELinux Enforcing and full prerequisites
+    --allow-selinux-permissive  Accept enabled Permissive with a warning for host-plan or host-check
   --version                    Show the tool version
 
 Set relative paths in FILE relative to FILE's directory.
+Set allow_selinux_permissive to true in FILE to accept enabled Permissive with a warning.
 USAGE
 }
 
@@ -267,13 +269,7 @@ load_profile() {
 
 load_host_profile() {
     HOST_PROFILE_ID=$1
-    [[ $HOST_PROFILE_ID =~ ^[a-z0-9][a-z0-9-]*/[0-9][a-z0-9.-]*$ ]] || die "Invalid build-host profile ID"
-    local profile_dir expected_dir="$TOOL_ROOT/profiles/${HOST_PROFILE_ID/\//-}"
-    profile_dir=$(realpath -e -- "$expected_dir") ||
-        die "Unknown build-host profile: $HOST_PROFILE_ID"
-    [[ $profile_dir == "$expected_dir" ]] || die "Unexpected build-host profile path"
-    HOST_PROFILE="$profile_dir/host.json"
-    [[ -f $HOST_PROFILE && ! -L $HOST_PROFILE ]] || die "Build-host profile JSON unavailable: $HOST_PROFILE_ID"
+    HOST_PROFILE=$(host_profile_path "$HOST_PROFILE_ID")
     host_validate_profile
     [[ $(jq -r '.id' "$HOST_PROFILE") == "$HOST_PROFILE_ID" ]] ||
         die "Build-host profile ID does not match its directory"
@@ -294,6 +290,7 @@ load_config() {
         type == "object" and (.schema // 1) == 1
         and (.profile | type == "string")
         and (.host_profile == null or (.host_profile | type == "string" and length > 0))
+        and (if has("allow_selinux_permissive") then (.allow_selinux_permissive | type == "boolean") else true end)
         and (.run_id | type == "string")
         and (.work_root | type == "string" and length > 0)
         and (.iso.path | type == "string" and length > 0)
@@ -312,6 +309,7 @@ load_config() {
             and (to_entries | all(.value | type == "number" and floor == . and . >= 1 and . <= 14400))))
         and (.qemu.firmware == null or (.qemu.firmware | IN("uefi","bios")))
     ' "$CONFIG" >/dev/null || die "Invalid configuration"
+    ALLOW_SELINUX_PERMISSIVE=$(jq -r '.allow_selinux_permissive // false' "$CONFIG")
     RUN_ID=$(jq -r '.run_id' "$CONFIG")
     [[ $RUN_ID =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,62}$ ]] || die "Invalid run_id"
     WORK_ROOT=$(absolute_path "$(jq -r '.work_root' "$CONFIG")" "$CONFIG_DIR")
@@ -455,7 +453,7 @@ open_run() {
 
 open_operation() {
     [[ -n $HOST_PROFILE ]] || die "Set .host_profile before running $COMMAND"
-    host_check "${1:-$COMMAND}"
+    host_check "${1:-$COMMAND}" "$ALLOW_SELINUX_PERMISSIVE"
     open_run
     start_run_log
     printf '%s\n' "$HOST_EVIDENCE_JSON" | state_write "$HOST_EVIDENCE"
@@ -490,7 +488,7 @@ finish_main() {
 
 check_build_host() {
     local evidence
-    evidence=$(host_report all)
+    evidence=$(host_report all "$ALLOW_SELINUX_PERMISSIVE")
     printf '%s\n' "$evidence"
     jq -e '.ready == true' <<< "$evidence" >/dev/null
 }
@@ -509,7 +507,7 @@ plan() {
     if [[ -n $SEED_ISO ]]; then verify_file_hash "$SEED_ISO" "$SEED_SHA"; fi
     local kvm=false qemu=false qemu_img=false aws_cli=false firmware=false bios_rom_ready=false build_host
     if [[ -n $HOST_PROFILE ]]; then
-        build_host=$(host_report all)
+        build_host=$(host_report all "$ALLOW_SELINUX_PERMISSIVE")
     else
         build_host='{"ready":false,"blockers":["host_profile is not selected"]}'
     fi
@@ -883,12 +881,17 @@ main() {
     EVIDENCE_FILE=
     APPLY=false
     BUILD_ONLY=false
+    ALLOW_SELINUX_PERMISSIVE=false
     FRESH=false
     RESUME=false
     BOOT_FLAGS=()
     while (( $# > 0 )); do
         case "$1" in
             --host-profile) [[ $# -ge 2 && -z $HOST_PROFILE_ARG ]] || die "Pass --host-profile once with a value"; HOST_PROFILE_ARG=$2; shift 2 ;;
+            --allow-selinux-permissive)
+                [[ $ALLOW_SELINUX_PERMISSIVE == false ]] || die "Pass --allow-selinux-permissive once"
+                ALLOW_SELINUX_PERMISSIVE=true
+                shift ;;
             --config) [[ $# -ge 2 && -z $CONFIG_ARG ]] || die "Pass --config once with a value"; CONFIG_ARG=$2; shift 2 ;;
             --evidence) [[ $# -ge 2 && -z $EVIDENCE_FILE ]] || die "Pass --evidence once with a value"; EVIDENCE_FILE=$2; shift 2 ;;
             --apply) APPLY=true; shift ;;
@@ -901,6 +904,8 @@ main() {
         esac
     done
     [[ $BUILD_ONLY == false || $COMMAND == build ]] || die "--build-only is only for build"
+    [[ $ALLOW_SELINUX_PERMISSIVE == false || $COMMAND == host-plan || $COMMAND == host-check ]] ||
+        die "--allow-selinux-permissive is only for host-plan or host-check; use .allow_selinux_permissive in build configuration"
     case "$COMMAND" in
         help|-h|--help) usage; exit 0 ;;
         --version|version) printf '%s\n' "$TOOL_VERSION"; exit 0 ;;
@@ -937,7 +942,7 @@ main() {
             die "$COMMAND requires --host-profile ID"
         load_host_profile "$HOST_PROFILE_ARG"
         VM_FIRMWARE=uefi
-        if [[ $COMMAND == host-plan ]]; then host_plan; else check_build_host; fi
+        if [[ $COMMAND == host-plan ]]; then host_plan "$ALLOW_SELINUX_PERMISSIVE"; else check_build_host; fi
         exit
     fi
     [[ -z $HOST_PROFILE_ARG ]] || die "--host-profile is only for host-plan or host-check; use .host_profile"

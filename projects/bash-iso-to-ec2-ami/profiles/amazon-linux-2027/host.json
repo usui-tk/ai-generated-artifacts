@@ -38,7 +38,11 @@
     "strategy": "native-awscli2",
     "package": "awscli-2",
     "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
-    "catalog_reference": "2.36.47-1.amzn2027.0.5"
+    "catalog_reference": "2.36.47-1.amzn2027.0.5",
+    "alternate": {
+      "strategy": "aws-official-zip",
+      "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+    }
   },
   "paths": {
     "qemu_system": [

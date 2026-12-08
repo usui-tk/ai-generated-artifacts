@@ -13,6 +13,17 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/aws-cli.sh"
 # shellcheck source=lib/qemu-network.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/qemu-network.sh"
 
+host_profile_path() {
+    local id=$1 profile_dir expected_dir
+    [[ $id =~ ^[a-z0-9][a-z0-9-]*/[0-9][a-z0-9.-]*$ ]] || die "Invalid build-host profile ID"
+    expected_dir="$TOOL_ROOT/profiles/${id/\//-}"
+    profile_dir=$(realpath -e -- "$expected_dir") || die "Unknown build-host profile: $id"
+    [[ $profile_dir == "$expected_dir" ]] || die "Unexpected build-host profile path"
+    [[ -f $profile_dir/host.json && ! -L $profile_dir/host.json ]] ||
+        die "Build-host profile JSON unavailable: $id"
+    printf '%s\n' "$profile_dir/host.json"
+}
+
 # Host manifests are trusted host.json files shipped under profiles/. They are never sourced.
 host_validate_profile() {
     [[ -n ${HOST_PROFILE:-} && -f $HOST_PROFILE && -r $HOST_PROFILE ]] ||
@@ -102,7 +113,7 @@ host_json_array() {
 }
 
 host_report() {
-    local purpose=${1:-all}
+    local purpose=${1:-all} allow_permissive=${2:-false} permissive_used=false
     local distribution version major architecture kernel_release expected_distribution expected_major expected_arch
     local id status selinux_mode=unknown selinux_enabled=false identity=false
     local need_kvm=false need_qemu=false need_img=false need_iso_tool=false need_aws=false
@@ -159,7 +170,10 @@ host_report() {
     else
         missing+=(selinuxenabled)
     fi
-    if [[ $selinux_enabled != true || $selinux_mode != Enforcing ]]; then
+    if [[ $selinux_enabled == true && $selinux_mode == Permissive && $allow_permissive == true ]]; then
+        permissive_used=true
+        printf '%s\n' 'Warning: build-host SELinux is Permissive, as explicitly permitted.' >&2
+    elif [[ $selinux_enabled != true || $selinux_mode != Enforcing ]]; then
         blockers+=(selinux-not-enforcing)
     fi
 
@@ -299,6 +313,7 @@ host_report() {
         --arg distro "$distribution" --arg version "$version" --arg major "$major" --arg arch "$architecture" --arg kernel "$kernel_release" \
         --arg expected_distro "$expected_distribution" --arg expected_major "$expected_major" --arg expected_arch "$expected_arch" \
         --argjson identity "$identity" --arg mode "$selinux_mode" --argjson enabled "$selinux_enabled" --argjson packages "$packages" \
+        --argjson allow_permissive "$allow_permissive" --argjson permissive_used "$permissive_used" \
         --argjson kvm "$kvm" --arg qemu "$system_qemu" --arg qemu_version "$system_qemu_version" \
         --argjson network "$network" --arg network_requirement "$network_requirement" \
         --arg img_version "$img_version" --argjson vmdk "$vmdk_available" --argjson vmdk_checked "$need_vmdk" \
@@ -311,7 +326,9 @@ host_report() {
         profile_id:$id, profile_status:$status, purpose:$purpose, ready:($blockers|length==0), blockers:$blockers,
         os:{id:$distro,version_id:$version,version_major:$major,arch:$arch,kernel_release:$kernel,matches_profile:$identity,
             expected:{id:$expected_distro,version_major:$expected_major,arch:$expected_arch}},
-        selinux:{mode:$mode,enabled:$enabled,required_mode:"Enforcing"},
+        selinux:{mode:$mode,enabled:$enabled,required_mode:"Enforcing",
+                 permissive_allowed:$allow_permissive,permissive_used:$permissive_used},
+        warnings:(if $permissive_used then ["selinux-permissive-allowed"] else [] end),
         packages:$packages, commands:$commands, kvm_device_access:$kvm, qemu_system:$qemu, qemu_version:$qemu_version,
         network:(($network // {}) + {required:$network_requirement}),
         qemu_img:{version:$img_version,stream_optimized_vmdk:(if $vmdk_checked then $vmdk else null end)},
@@ -323,7 +340,7 @@ host_report() {
 
 host_check() {
     local report
-    report=$(host_report "$1")
+    report=$(host_report "$1" "$2")
     if ! jq -e '.ready' <<< "$report" >/dev/null; then
         jq -r '.blockers[] | "Build host: " + .' <<< "$report" >&2
         die "Build-host preflight failed ($1)."
@@ -339,7 +356,7 @@ host_check() {
 host_plan() {
     local report zip_lock
     host_validate_profile
-    report=$(host_report all)
+    report=$(host_report all "$1")
     zip_lock=$(dirname -- "${BASH_SOURCE[0]}")/../config/aws-cli-zip.lock.json
     jq --argjson report "$report" --slurpfile lock "$zip_lock" '
       def aws_zip_verification: $lock[0] as $pin | {

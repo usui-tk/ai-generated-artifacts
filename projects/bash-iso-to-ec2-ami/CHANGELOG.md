@@ -18,6 +18,22 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-08
+
+### Added
+
+- Profile-driven build-host setup with a read-only plan, explicit package and
+  SELinux configuration changes, and JSON reporting for reboot and verification.
+- Explicit build-host SELinux Permissive opt-in with stderr warnings and
+  machine-readable evidence. Enforcing remains the default requirement.
+- Bats coverage for host provisioning, applied settings, and SELinux exceptions.
+
+### Changed
+
+- Amazon Linux build-host profiles include a signed AWS CLI ZIP fallback.
+  Complete existing runs with the release that opened them, since their input
+  fingerprints include the selected host profile.
+
 ## [0.14.1] - 2026-12-08
 
 ### Changed

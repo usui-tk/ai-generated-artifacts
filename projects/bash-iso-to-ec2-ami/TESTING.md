@@ -14,12 +14,14 @@ doc-provenance:
 | L0 static analysis | `--tier static-shellcheck` | ShellCheck default and `-S style` with source following |
 | L1 shell CLI contract | `--tier builder-cli` | Seven named Bats cases covering help, version, both catalogs, and three missing-`--apply` guards |
 | L1 CLI report contract | `--tier harness-gate` | Bats cases for prerequisite, runner, and report failure handling |
-| L2 hermetic regression | `--tier regression` | Registered Bats cases for host, QEMU, media verification, guest evidence, AWS behavior, and unattended build orchestration |
+| L2 hermetic regression | `--tier regression` | Registered Bats cases for host setup and readiness, QEMU, media verification, guest evidence, AWS behavior, and unattended build orchestration |
 | Local disk intake | `tools/prepare-disk-input.sh` | Pinned Photon archive, normalized QCOW2, and source receipt for local boot diagnosis |
 | Local QEMU TCG | [ChatGPT Work QEMU validation](#chatgpt-work-qemu-validation) | 2026-12-07 JST Azure offline ISO-to-VMDK and Oracle synthetic UEFI transport. 2026-12-08 JST Photon vendor disk and Minimal ISO boot diagnostics and Azure repository-backed installer observation |
 | Offline OCI fixtures | `tests/oci-run-container.sh` | Locked upstream images and signed input fixtures |
 | Official repository OCI | `tests/oci-run-guest.sh` | Pinned Oracle and Azure Linux matrix. Separate Photon OCI component results are listed below |
 | EC2 | `build --apply` and `smoke --apply` | Target-host acceptance procedure for Nested KVM, actual vendor media, guest boot, private AMI, Nitro, and SSM |
+
+Version 0.15.0 passed 402 checks with zero failures or skips on Bash 5.2.37 with Python 3.12.16. The run covered 84 syntax and source-mode checks, 2 ShellCheck 0.11.0 invocations, and 316 Bats 1.14.0 cases (7 CLI, 19 harness, and 290 regression) across 22 reconciled TAP/JUnit pairs. The host setup cases use command doubles and disposable configuration files. Live host setup and reboot are part of EC2 acceptance.
 
 Version 0.14.1 passed 384 checks with zero failures or skips on Bash 5.2.21 with Python 3.13.18. The run covered 82 syntax checks, 2 ShellCheck invocations, and 300 Bats cases (7 CLI, 19 harness, and 274 regression) across 21 reconciled TAP/JUnit pairs.
 
@@ -201,7 +203,8 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Signed SSM Agent RPM installation | `aws-test-ssm-install.bats` | 4 |
 | Unattended build and checkpoint recovery | `builder-test-automation.bats` | 12 |
 | Azure Linux repository-backed installation | `builder-test-azure-repository.bats` | 3 |
-| Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 42 |
+| Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 48 |
+| Profile-driven build host setup | `builder-test-host-setup.bats` | 10 |
 | Install lifecycle, disk export, and AMI publishing | `builder-test-lifecycle.bats` | 35 |
 | Oracle Linux repository and UEK selection | `builder-test-oracle-repository.bats` | 5 |
 | Oracle Linux UEFI and guest evidence | `builder-test-oracle-uefi.bats` | 17 |
@@ -213,7 +216,7 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Official OCI RPM planning, resolution, and reconciliation | `oci-test-rpm-policy.bats` | 9 |
 | Photon ISO installer, guest proof, VMDK, and publication contracts | `builder-test-photon-iso.bats` | 7 |
 | Azure GPT, LVM, and ext4 root growth | `linux-test-azure-root-growth.bats` | 5 |
-| **Total** | **21 suites** | **300** |
+| **Total** | **22 suites** | **316** |
 
 The Bats assertions cover accepted and rejected requests, expected mock argument boundaries, file state, and the absence of writes or calls in guarded paths. The kernel transition fixture runs Python internals with guest writes and host commands replaced by test observation hooks. OCI matrix cases exercise local evidence handling. Use the container runner for the separate OCI qualification procedure.
 
@@ -224,6 +227,18 @@ bats --formatter tap --filter '^test_register_permission_denial_prevents_mutatio
 ```
 
 The direct filtered command is useful for diagnosis. The strict regression gate validates each registered suite against its full inventory. `--require-no-skips` also makes missing signed artifacts or unavailable namespace support visible as a failure of the requested gate.
+
+### Build host setup and SELinux policy
+
+Run the setup and readiness suites with the pinned Bats runtime. The setup doubles capture package-manager calls and use a disposable SELinux configuration. Readiness doubles cover Enforcing, rejected default Permissive, an explicit Permissive opt-in with the JSON and stderr warning, and refusal of Disabled or unavailable SELinux. They also check that another failed prerequisite still blocks an opted-in run.
+
+```bash
+bats --formatter tap tests/builder-test-host-setup.bats tests/builder-test-host-guest.bats
+```
+
+Qualify the setup on a disposable AL2023 instance before using it on a reusable builder. Record the starting RPMs and SELinux mode. Run `tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan`, then apply the plan with `sudo` and `--apply`. Retain the JSON and stderr in the external evidence directory. Check the selected package manager and AWS CLI source, persistent mode, runtime mode, and `selinux.reboot_required`. When prompted by the report, reboot and reconnect. Rerun setup to verify idempotence, then run the default `host-check` under the build user's account. Confirm Enforcing and `ready: true` with KVM, firmware, and networking evidence. Repeat on the RHEL 10 family as appropriate, and track the AL2027 preview independently. [Host setup contract](SPEC.md#build-host-setup) / [Amazon Linux 2023 Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+
+For an explicitly authorized Permissive diagnostic, capture the default rejection first. Then use `host-check --allow-selinux-permissive` and set `allow_selinux_permissive` to `true` in the top-level build configuration. Record the difference in exit status, the warning on stderr, and `selinux.permissive_used: true` in the host report. Keep the active policy and all the normal guest checks. Run the release qualification procedure below with the host in Enforcing mode.
 
 ### Automated build
 
@@ -365,7 +380,7 @@ Start live acceptance after the GitHub sandbox intake commit. Check out the exac
 
 Use the scoped caller and VM Import permissions and preserve a resource inventory for teardown. [IAM, KMS, and cleanup](config/aws-caller-policies.md)
 
-1. Record the exact host ID, machine type and nested virtualization, KVM access, package and firmware versions, `host-check` result, and SELinux Enforcing. For a repository-backed run, record the selected network backend and check guest DNS and repository access in the relevant phase.
+1. Prepare the host using the [setup procedure](#build-host-setup-and-selinux-policy). Record the exact host ID, machine type and nested virtualization, KVM access, package and firmware versions, and the result of the default `host-check` run as the build user with SELinux Enforcing. For a repository-backed run, record the selected network backend and check guest DNS and repository access in the relevant phase.
 2. Verify vendor identity, the install media digest, official repository and OCI RPM receipts, and pinned ENA and SSM inputs. For the first live run, use a fresh run ID and record the `build --config FILE --apply --build-only` result. Retain the install and preparation serial logs and note the exact stage reached.
 3. Inspect the automated media-free boot evidence from the unchanged disk. For the selected automated profile, record UEFI, NVMe root, the repository-selected booted kernel and effective source-built ENA, serial console, cloud-init, SSM Agent and AWS CLI versions. For Oracle, confirm UEK 8 and the persistent default kernel, and for Photon verify the recorded ENA load for the booted kernel. Retain the accepted challenge JSON and artifact checksums.
 4. With authorized AWS settings, run `publish --config FILE --apply` using the same sealed artifact and run configuration. Verify target account and Region, private AMI, encryption and policy settings required by the target account, snapshot ancestry, S3 identity, and recorded firmware/ENA metadata. Preserve AWS identifiers in the external evidence.

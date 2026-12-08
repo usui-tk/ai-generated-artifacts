@@ -124,6 +124,8 @@
         "test_el10_rejects_unmanaged_external_v2",
         "test_enabled_ssm_kit_stages_all_inputs_and_script",
         "test_enabled_ssm_requires_fresh_enabled_and_active_service",
+        "test_enforcing_host_does_not_use_permissive_exception",
+        "test_explicit_permissive_host_probe_reports_warning",
         "test_export_requires_fresh_evidence",
         "test_generic_plan",
         "test_guest_reports_selinux_observations",
@@ -140,6 +142,10 @@
         "test_matching_enforcing_host_passes_check",
         "test_missing_config",
         "test_missing_profile_rpm_blocks_host_check",
+        "test_permissive_cli_option_is_scoped_and_unique",
+        "test_permissive_config_allows_mock_install_and_records_evidence",
+        "test_permissive_config_requires_a_boolean",
+        "test_permissive_opt_in_does_not_override_other_blockers",
         "test_permissive_selinux_blocks_build_steps",
         "test_profile_cannot_escape_root",
         "test_publish_requires_apply",
@@ -157,6 +163,21 @@
         "test_unselected_host_allows_planning_only",
         "test_valid_explicit_bios_profile_works_without_ovmf",
         "test_wrong_host_id_is_rejected_before_writing"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-host-setup.bats": {
+      "cases": [
+        "test_setup_already_configured_is_idempotent",
+        "test_setup_bootstraps_jq_and_persists_enforcing",
+        "test_setup_dnf_failure_preserves_selinux_configuration",
+        "test_setup_hard_fails_catalog_or_native_verification_failure",
+        "test_setup_plan_read_only",
+        "test_setup_refuses_disabled_or_forced_permissive_host",
+        "test_setup_refuses_invalid_invocations_without_side_effects",
+        "test_setup_rejects_wrong_host_before_bootstrapping",
+        "test_setup_selects_dnf5_for_al2027",
+        "test_setup_uses_signed_zip_only_if_catalog_lacks_native_package"
       ],
       "tier": "regression"
     },

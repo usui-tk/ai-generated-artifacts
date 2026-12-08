@@ -253,6 +253,85 @@ function test_permissive_selinux_blocks_build_steps { #@test
     [[ $(builder_calls aws) == '[]' && $(builder_calls qemu-system-x86_64) == '[]' ]]
 }
 
+function test_explicit_permissive_host_probe_reports_warning { #@test
+    builder_sandbox_setup
+    export MOCK_SELINUX_MODE=Permissive
+    run --separate-stderr builder_check_host
+    [[ $status -eq 1 && -z $stderr ]]
+    jq -e '.ready == false and .warnings == [] and (.blockers | index("selinux-not-enforcing") != null)' <<< "$output"
+    local command
+    for command in host-plan host-check; do
+        run --separate-stderr builder_execute "${SANDBOX[@]}" bash "$CLI" "$command" \
+            --host-profile "$HOST_PROFILE_ID" --allow-selinux-permissive
+        [[ $status -eq 0 && $stderr == *'SELinux is Permissive'* ]]
+        jq -e '(.host // .) | .ready and .blockers == [] and .selinux.permissive_used and
+            .selinux.permissive_allowed and .warnings == ["selinux-permissive-allowed"]' <<< "$output"
+    done
+}
+
+function test_permissive_config_allows_mock_install_and_records_evidence { #@test
+    builder_sandbox_setup
+    export MOCK_SELINUX_MODE=Permissive
+    builder_config '.allow_selinux_permissive=true'
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 0 && $stderr == *'SELinux is Permissive'* && -f $RUN_DIR/install.qcow2 ]]
+    jq -e '.ready and .selinux.permissive_allowed and .selinux.permissive_used and
+        .warnings == ["selinux-permissive-allowed"]' "$RUN_DIR/host-evidence.json"
+    [[ $(builder_calls qemu-system-x86_64) != '[]' && $(builder_calls aws) == '[]' ]]
+}
+
+function test_permissive_opt_in_does_not_override_other_blockers { #@test
+    builder_sandbox_setup
+    builder_config '.allow_selinux_permissive=true'
+    export MOCK_SELINUX_MODE=Permissive MOCK_MISSING_PACKAGE=policycoreutils
+    run --separate-stderr builder_sandbox_cli plan
+    [[ $status -eq 0 && $stderr == *'SELinux is Permissive'* ]]
+    jq -e '.build_host | .ready == false and .selinux.permissive_used and
+        (.blockers | index("missing-package:policycoreutils") != null)' <<< "$output"
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 1 && $stderr == *missing-package:policycoreutils* && ! -e $RUN_DIR ]]
+    unset MOCK_MISSING_PACKAGE
+    local mode
+    for mode in Disabled Unknown; do
+        export MOCK_SELINUX_MODE=$mode
+        run --separate-stderr builder_sandbox_cli install
+        [[ $status -eq 1 && $stderr == *selinux-not-enforcing* &&
+            $stderr != *'SELinux is Permissive'* && ! -e $RUN_DIR ]]
+    done
+    export MOCK_SELINUX_MODE=Permissive MOCK_SELINUX_ENABLED_EXIT=1
+    run --separate-stderr builder_sandbox_cli install
+    [[ $status -eq 1 && $stderr == *selinux-not-enforcing* &&
+        $stderr != *'SELinux is Permissive'* && ! -e $RUN_DIR ]]
+}
+
+function test_enforcing_host_does_not_use_permissive_exception { #@test
+    builder_sandbox_setup
+    builder_config '.allow_selinux_permissive=true'
+    run --separate-stderr builder_sandbox_cli plan
+    [[ $status -eq 0 && -z $stderr ]]
+    jq -e '.build_host | .ready and .selinux.mode == "Enforcing" and .selinux.permissive_allowed and
+        (.selinux.permissive_used | not) and .warnings == []' <<< "$output"
+}
+
+function test_permissive_config_requires_a_boolean { #@test
+    local value
+    for value in '"true"' null 1; do
+        # jq expands its own argument.
+        # shellcheck disable=SC2016
+        builder_config --argjson value "$value" '.allow_selinux_permissive=$value'
+        run --separate-stderr builder_cli plan
+        [[ $status -eq 1 && $stderr == *'Invalid configuration'* && ! -e $RUN_DIR ]]
+    done
+}
+
+function test_permissive_cli_option_is_scoped_and_unique { #@test
+    run --separate-stderr builder_cli plan --allow-selinux-permissive
+    [[ $status -eq 1 && $stderr == *'only for host-plan or host-check'* ]]
+    run --separate-stderr builder_execute bash "$CLI" host-check --host-profile "$HOST_PROFILE_ID" \
+        --allow-selinux-permissive --allow-selinux-permissive
+    [[ $status -eq 1 && $stderr == *'once'* && ! -e $RUN_DIR ]]
+}
+
 function test_unavailable_selinux_blocks_install { #@test
     builder_sandbox_setup
     export MOCK_SELINUX_ENABLED_EXIT=1
@@ -293,7 +372,8 @@ function test_al2023_requires_native_aws_cli_package_if_no_alternate { #@test
     export MOCK_MISSING_PACKAGE=awscli-2
     run --separate-stderr builder_check_host
     [[ $status -ne 0 && $status -ne 124 ]]
-    jq -e '.blockers | index("missing-package:awscli-2") != null' <<< "$output"
+    jq -e '.blockers | index("missing-package:awscli-2") != null and
+        index("aws-cli-verified-zip-unavailable") != null' <<< "$output"
 }
 
 function test_stream_optimized_not_available_is_reported_and_blocks_export { #@test

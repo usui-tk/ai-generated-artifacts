@@ -41,6 +41,7 @@ Oracle Linux 10, Azure Linux 4.0, and Photon OS 5.0 have unattended ISO profiles
 | Path | Contents |
 | --- | --- |
 | `build-iso-to-ec2-ami.sh` | Main Bash entry point |
+| `tools/setup-build-host.sh` | Inspect and prepare a selected build host |
 | `lib/`, `guest/`, `tools/` | Shared host, disk, AWS, and guest helpers |
 | `profiles/` | Direct OS/version siblings such as `amazon-linux-2023/`, `amazon-linux-2027/`, `azure-linux-4.0/`, `oracle-linux-10/`, and `photon-os-5.0/` |
 | `config/` | Config examples, VM Import IAM template, and shared AWS CLI artifact lock |
@@ -51,7 +52,7 @@ Set aside a working directory outside the checkout for install media, signed RPM
 
 ## Quick start
 
-Use an x86_64 host with nested KVM and SELinux Enforcing. Unattended builds boot the verified ISO and access official repositories and signed input downloads during installation and preparation. Photon runs offline during Kickstart and accesses its official repositories during guest preparation. Standard Amazon Linux 2023 and 2027 preview QEMU uses `passt`. Use `host-plan` to check host packages. For repository access, `host-check` tests whether the local QEMU and passt commands support the necessary backend. Guest DNS and repository reachability are exercised during the build. For AMI publication, set up credentials, a private S3 bucket, and a VM Import role. [VM Import](config/vm-import-prerequisites.yaml) / [Caller IAM, KMS, and cleanup](config/aws-caller-policies.md)
+Use an x86_64 host with nested KVM. Host readiness requires SELinux Enforcing by default. Unattended builds boot the verified ISO and access official repositories and signed input downloads during installation and preparation. Photon runs offline during Kickstart and accesses its official repositories during guest preparation. Standard Amazon Linux 2023 and 2027 preview QEMU uses `passt`. The host setup tool installs the prerequisites for the selected profile. For repository access, `host-check` tests whether the local QEMU and passt commands support the necessary backend. Guest DNS and repository reachability are exercised during the build. For AMI publication, set up credentials, a private S3 bucket, and a VM Import role. [VM Import](config/vm-import-prerequisites.yaml) / [Caller IAM, KMS, and cleanup](config/aws-caller-policies.md)
 
 Set `host_profile` to the actual host, assign a new `run_id`, and set `iso.path` to the downloaded file. Each example selects a guest with `profile`. Relative paths such as `iso.path` and `work_root` resolve from the configuration file. For AMI publication, replace the placeholders in `aws.account_id` and `aws.bucket`, and set `aws.region` and `aws.role_name` for the target account. Run the project commands below from the project directory.
 
@@ -63,17 +64,32 @@ The official OCI base image is each vendor's selection of a minimal userspace. I
 
 ### Prepare an EC2 build host
 
-In the intended Region, choose an x86_64 instance type that advertises `nested-virtualization`. AWS lists families including M7i, M8i, C7i, C8i, R8i, and I7i. Query the current catalog using the intended Region. Set `aws_region` and `builder_host_profile` before running the commands below. Run the AWS query from a workstation with permission to describe instance types. Run the host checks on the configured Linux builder.
+In the intended Region, choose an x86_64 instance type that advertises `nested-virtualization`. AWS lists families including M7i, M8i, C7i, C8i, R8i, and I7i. Set `aws_region` and run the query from a workstation with permission to describe instance types.
 
 ```bash
 aws ec2 describe-instance-types --region "$aws_region" \
   --filters Name=processor-info.supported-features,Values=nested-virtualization \
   --query 'InstanceTypes[].InstanceType' --output table
-./build-iso-to-ec2-ami.sh host-plan --host-profile "$builder_host_profile"
+```
+
+At launch, enable **Nested virtualization** under **Advanced details**. The EC2 CLI launch option is `--cpu-options NestedVirtualization=enabled`. To change an existing instance, stop it, select **Actions > Instance settings > Change CPU options**, enable Nested virtualization, and start it. For CLI changes use `modify-instance-cpu-options` with `--nested-virtualization enabled` and retain the intended core and thread counts. [EC2 nested virtualization](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html)
+
+On the build host, set `builder_host_profile` to the actual OS. Review the read-only setup plan, then apply the selected profile as an administrator. The setup installs the required RPMs, prefers a native AWS CLI v2 RPM, and uses the pinned signed AWS installer where the profile allows it. It sets the persistent SELinux mode to Enforcing. [Build host contract](SPEC.md#b2-inputs)
+
+```bash
+builder_host_profile=amazon-linux/2023
+./tools/setup-build-host.sh --host-profile "$builder_host_profile" --plan
+sudo ./tools/setup-build-host.sh --host-profile "$builder_host_profile" --apply
+```
+
+If setup reports `selinux.reboot_required: true`, run `sudo reboot` and reconnect. From the project directory, select the same profile and run `host-check` as the account that will run the build. Check `ready: true`, KVM access, firmware, network backend, and actual SELinux mode before using an ISO. Amazon Linux 2023 starts in Permissive by default. [Amazon Linux 2023 SELinux setup](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+
+```bash
+builder_host_profile=amazon-linux/2023
 ./build-iso-to-ec2-ami.sh host-check --host-profile "$builder_host_profile"
 ```
 
-At launch, enable **Nested virtualization** under **Advanced details**. The EC2 CLI launch option is `--cpu-options NestedVirtualization=enabled`. To change an existing instance, stop it, select **Actions > Instance settings > Change CPU options**, enable Nested virtualization, and start the instance. For CLI changes use `modify-instance-cpu-options` with `--nested-virtualization enabled` and retain the intended core and thread counts. Verify `/dev/kvm` access, QEMU firmware and networking, and SELinux Enforcing with `host-check` before using an installation ISO. [EC2 nested virtualization](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html)
+For a run that explicitly accepts an enabled, Permissive host, add `"allow_selinux_permissive": true` to the top-level run configuration. Pass `--allow-selinux-permissive` to `host-plan` or `host-check` when inspecting that same exception. The host report records the exception and the command emits a warning on stderr. Guest SELinux requirements and the Enforcing host-qualification procedure still apply. [Acceptance procedure](TESTING.md#ec2-acceptance)
 
 ### Oracle Linux 10
 
@@ -156,7 +172,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.14.1 passes the strict local gate and the documentation gate. Live Nested KVM and AWS acceptance has not been run yet. Each acceptance run records the exact commit SHA in its test evidence. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.15.0 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 
@@ -166,7 +182,7 @@ On 2026-12-07 JST, the Azure Linux offline diagnostic exercised the signed ISO, 
 
 On 2026-12-08 JST, QEMU 10.0.13 with OVMF/TCG completed Photon Minimal ISO installation and booted the pre-update disk to a `ttyS0` login from NVMe. An online preparation diagnostic stopped on repository DNS resolution. [Photon ISO acceptance](TESTING.md#photon-os-50-iso-acceptance) / [Photon disk diagnostic](TESTING.md#photon-os-50-disk-diagnostic)
 
-Use this workflow to diagnose installer and guest boot failures or to test a new distribution profile before EC2 acceptance. The recorded executor had no `/dev/kvm`. Production builds require a supported Nested KVM host with SELinux Enforcing. AWS API behavior was covered by local mocks. Actual AMI registration and EC2 startup require the [EC2 acceptance procedure](TESTING.md#ec2-acceptance).
+Use this workflow to diagnose installer and guest boot failures or to test a new distribution profile before EC2 acceptance. The recorded executor had no `/dev/kvm`. The supported build host uses Nested KVM under the SELinux policy in the [host setup procedure](#prepare-an-ec2-build-host). AWS API behavior was covered by local mocks. Actual AMI registration and EC2 startup require the [EC2 acceptance procedure](TESTING.md#ec2-acceptance).
 
 ## Action reference
 
@@ -175,6 +191,7 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 | `build --config FILE --apply` | Run the selected unattended profile through private AMI registration |
 | `build --config FILE --apply --build-only` | Run the selected unattended profile through verified VMDK export |
 | `profiles`, `host-profiles`, `--version`, `--help` | Show catalogs, application version, or help |
+| `tools/setup-build-host.sh --host-profile ID` | Preview with `--plan` or apply build host setup with `--apply` |
 | `host-plan`, `host-check` | Report package sources or check a matching local host |
 | `plan`, `status`, `challenge` | Check configured inputs, read run and recorded AWS resource state, or read the last fresh-boot challenge |
 | `install`, `boot`, `guest-kit` | Run the installer, boot a target disk, or build guest preparation media |
@@ -198,7 +215,9 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 | Option | Scope |
 | --- | --- |
 | `--config FILE` | Run commands. Relative JSON paths resolve from that file's directory |
-| `--host-profile ID` | `host-plan` and `host-check`, e.g. `amazon-linux/2023` |
+| `--host-profile ID` | Host setup, `host-plan`, and `host-check`, e.g. `amazon-linux/2023` |
+| `--allow-selinux-permissive` | `host-plan` and `host-check`. For build operations set `allow_selinux_permissive` in the JSON instead |
+| `--aws-cli-fixtures DIR` | Host setup with `--apply`. Supply the pinned AWS CLI archive and detached signature when the signed installer is needed |
 | `--resume` | `install`, resume its existing target |
 | `--fresh`, `--nvme` | `boot`, isolated media-free verification and optional NVMe control |
 | `--evidence FILE` | `accept-guest`, console JSON payload |
