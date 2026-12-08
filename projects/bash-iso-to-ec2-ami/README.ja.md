@@ -82,7 +82,7 @@ builder_host_profile=amazon-linux/2023
 sudo ./tools/setup-build-host.sh --host-profile "$builder_host_profile" --apply
 ```
 
-`selinux.reboot_required: true` が表示されたら `sudo reboot` を実行し、再接続します。ビルドを実行するユーザーでプロジェクトのディレクトリに移動し、同じプロファイルを指定して `host-check` を実行します。`ready: true`、KVM、ファームウェア、ネットワーク方式、SELinux の実行時モードを確認してから ISO を使います。Amazon Linux 2023 の既定は Permissive です。[Amazon Linux 2023 の SELinux 設定](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+`selinux.reboot_required: true` が表示されたら `sudo reboot` を実行し、再接続します。ビルドを実行するユーザーでプロジェクトのディレクトリに移動し、同じプロファイルを指定して `host-check` を実行します。`ready: true`、KVM、ファームウェア、ネットワーク方式、SELinux の実行時モードを確認してから ISO を使います。Amazon Linux 2023 の既定は Permissive です。[Amazon Linux 2023 の SELinux 既定値](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html) / [Enforcing への変更](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 
 ```bash
 builder_host_profile=amazon-linux/2023
@@ -172,7 +172,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.15.1 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.15.2 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 

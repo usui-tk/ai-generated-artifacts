@@ -175,6 +175,7 @@
         "test_setup_dnf_failure_preserves_selinux_configuration",
         "test_setup_hard_fails_catalog_or_native_verification_failure",
         "test_setup_plan_read_only",
+        "test_setup_profile_validation_agrees_with_and_without_jq",
         "test_setup_refuses_disabled_or_forced_permissive_host",
         "test_setup_refuses_invalid_invocations_without_side_effects",
         "test_setup_rejects_wrong_host_before_bootstrapping",

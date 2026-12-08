@@ -29,25 +29,26 @@ host_validate_profile() {
     [[ -n ${HOST_PROFILE:-} && -f $HOST_PROFILE && -r $HOST_PROFILE ]] ||
         die "Select an explicit build-host profile."
     jq -se '
+      def rpm_name: type == "string" and test("\\A[A-Za-z0-9][A-Za-z0-9_.+-]*\\z");
+      def absolute_path: type == "string" and test("\\A/[^[:cntrl:]]+\\z");
       length == 1 and (.[0] |
         type == "object" and .schema == 1
-        and (.id | type == "string" and test("^[a-z0-9-]+/[0-9]+$"))
+        and (.id | type == "string" and test("\\A[a-z0-9-]+/[0-9]+\\z"))
         and (.status | IN("candidate", "preview", "unavailable"))
-        and (.os.id | type == "string" and test("^[a-z0-9._-]+$"))
-        and (.os.version_major | tostring | test("^[0-9]+$"))
+        and (.os.id | type == "string" and test("\\A[a-z0-9._-]+\\z"))
+        and (.os.version_major | tostring | test("\\A[0-9]+\\z"))
         and .os.arch == "x86_64"
         and (.package_manager | IN("dnf", "dnf5"))
-        and (.packages | type == "array" and all(.[]; type == "string" and test("^[A-Za-z0-9][A-Za-z0-9_.+-]*$")))
-        and ((.optional_packages // []) | type == "array" and all(.[]; type == "string" and test("^[A-Za-z0-9][A-Za-z0-9_.+-]*$")))
+        and (.packages | type == "array" and all(.[]; rpm_name))
+        and ((.optional_packages // []) | type == "array" and all(.[]; rpm_name))
         and (.status == "unavailable" or (.packages | length > 0))
         and .selinux.required_mode == "enforcing"
-        and ((.paths.qemu_system // []) | type == "array" and all(.[]; type == "string" and test("^/[^[:cntrl:]]+$")))
-        and ((.paths.ovmf_code // []) | type == "array" and all(.[]; type == "string" and test("^/[^[:cntrl:]]+$")))
-        and ((.paths.ovmf_vars // []) | type == "array" and all(.[]; type == "string" and test("^/[^[:cntrl:]]+$")))
+        and ((.paths.qemu_system // []) | type == "array" and all(.[]; absolute_path))
+        and ((.paths.ovmf_code // []) | type == "array" and all(.[]; absolute_path))
+        and ((.paths.ovmf_vars // []) | type == "array" and all(.[]; absolute_path))
         and ((.paths.ovmf_code // [] | length) == (.paths.ovmf_vars // [] | length))
         and (
-            (.aws_cli.strategy == "native-awscli2" and
-                (.aws_cli.package | type == "string" and test("^[A-Za-z0-9][A-Za-z0-9_.+-]*$")))
+            (.aws_cli.strategy == "native-awscli2" and (.aws_cli.package | rpm_name))
             or .aws_cli.strategy == "aws-official-zip"
         )
         and (.aws_cli.alternate == null or .aws_cli.alternate.strategy == "aws-official-zip")

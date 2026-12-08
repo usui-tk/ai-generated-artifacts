@@ -159,7 +159,7 @@ select_rhel_host() {
 }
 
 assert_no_package_changes() {
-    assert_no_mock_calls '^(dnf|dnf5).* (install|repoquery) |^signed-zip |^restorecon '
+    assert_no_mock_calls '^(dnf|dnf5).* (install|repoquery) |^signed-zip |^restorecon ' || return 1
     [[ ! -s $SETUP_TEST_ROOT/installed-packages ]]
 }
 
@@ -184,6 +184,72 @@ function test_setup_plan_read_only { #@test
     done
     assert_no_package_changes
     [[ $(cat -- "$SELINUX_CONFIG") == "$original" ]]
+}
+
+function test_setup_profile_validation_agrees_with_and_without_jq { #@test
+    local profile os version jq_plan name filter original
+    local fixture=$SETUP_TEST_ROOT/staged-project
+    local shipped=$SETUP_TEST_PROJECT/profiles/amazon-linux-2023/host.json
+    local invalid=$fixture/profiles/amazon-linux-2023/host.json
+    original=$(cat -- "$SELINUX_CONFIG")
+
+    while read -r profile os version; do
+        SETUP_TEST_OS=$os
+        SETUP_TEST_VERSION=$version
+        SETUP_TEST_NEEDS_JQ=false
+        run_setup --host-profile "$profile" --plan
+        [[ $status -eq 0 && -z $stderr ]]
+        jq_plan=$(jq -cS --arg id "$profile" -e 'select(.profile_id == $id)' <<< "$output")
+        SETUP_TEST_NEEDS_JQ=true
+        run_setup --host-profile "$profile" --plan
+        [[ $status -eq 0 && -z $stderr ]]
+        [[ $(jq -cS . <<< "$output") == "$jq_plan" ]]
+    done <<'PROFILES'
+almalinux/10 almalinux 10.1
+amazon-linux/2023 amzn 2023.12.20261204
+amazon-linux/2027 amzn 2027.0.20261204
+oracle-linux/10 ol 10.1
+rhel/10 rhel 10.1
+rocky/10 rocky 10.1
+PROFILES
+
+    mkdir -p -- "$(dirname -- "$invalid")"
+    cp -a -- "$SETUP_TEST_PROJECT/lib" "$SETUP_TEST_PROJECT/tools" "$fixture/"
+    SETUP_TEST_PROJECT=$fixture
+    SETUP_TEST_OS=amzn
+    SETUP_TEST_VERSION=2023.12.20261204
+    while IFS='|' read -r name filter; do
+        jq -c "$filter" "$shipped" > "$invalid"
+        for SETUP_TEST_NEEDS_JQ in false true; do
+            run_setup --host-profile amazon-linux/2023 --apply
+            if [[ $status -eq 0 || -z $stderr ]]; then
+                printf 'Expected rejection of %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
+                return 1
+            fi
+            if ! assert_no_package_changes; then
+                printf 'Host setup acted on invalid %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
+                return 1
+            fi
+            [[ $(cat -- "$SELINUX_CONFIG") == "$original" ]]
+        done
+    done <<'MUTATIONS'
+schema-boolean|.schema=true
+unsafe-id|.id+="\n"
+unsafe-package-manager|.package_manager="rpm"
+malformed-version|.os.version_major=["2023"]
+missing-packages|.packages=[]
+unsafe-package|.packages[0]="--setopt=x"
+unsafe-optional-package|.optional_packages=["bad\nname"]
+malformed-paths|.paths=1
+relative-qemu-path|.paths.qemu_system=["relative"]
+control-in-ovmf-path|.paths.ovmf_code[0]+="\n"
+unpaired-ovmf|.paths.ovmf_vars=[]
+incompatible-selinux-policy|.selinux.required_mode="permissive"
+missing-native-package|del(.aws_cli.package)
+empty-aws-alternate|.aws_cli.alternate={}
+boolean-aws-alternate|.aws_cli.alternate=false
+multiple-json-values|., .
+MUTATIONS
 }
 
 function test_setup_refuses_invalid_invocations_without_side_effects { #@test

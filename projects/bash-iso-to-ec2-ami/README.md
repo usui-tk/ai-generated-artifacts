@@ -82,7 +82,7 @@ builder_host_profile=amazon-linux/2023
 sudo ./tools/setup-build-host.sh --host-profile "$builder_host_profile" --apply
 ```
 
-If setup reports `selinux.reboot_required: true`, run `sudo reboot` and reconnect. From the project directory, select the same profile and run `host-check` as the account that will run the build. Check `ready: true`, KVM access, firmware, network backend, and actual SELinux mode before using an ISO. Amazon Linux 2023 starts in Permissive by default. [Amazon Linux 2023 SELinux setup](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+If setup reports `selinux.reboot_required: true`, run `sudo reboot` and reconnect. From the project directory, select the same profile and run `host-check` as the account that will run the build. Check `ready: true`, KVM access, firmware, network backend, and actual SELinux mode before using an ISO. Amazon Linux 2023 starts in Permissive by default. [Amazon Linux 2023 SELinux defaults](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html) / [Change to Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 
 ```bash
 builder_host_profile=amazon-linux/2023
@@ -172,7 +172,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.15.1 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.15.2 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 

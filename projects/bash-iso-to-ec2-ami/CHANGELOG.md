@@ -18,6 +18,16 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-09
+
+### Fixed
+
+- Validate the setup profile before RPM installation whether setup starts with
+  `jq` or the distribution Python. A Bats case compares both paths for the
+  shipped profiles and malformed manifests.
+- Link the AL2023 default SELinux mode and the Enforcing procedure separately
+  in both READMEs.
+
 ## [0.15.1] - 2026-12-08
 
 ### Fixed

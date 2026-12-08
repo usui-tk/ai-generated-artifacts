@@ -95,44 +95,84 @@ setup_profile_fields() {
         return
     fi
 
-    # RPM hosts can parse the bootstrap inputs with their system Python before jq is installed.
+    # Validate the whole manifest before RPM hosts use their system Python to bootstrap jq.
     command -v python3 >/dev/null || die 'Initial host setup requires jq or the distribution Python (python3).'
     python3 -I - "$HOST_PROFILE" <<'PY'
+from decimal import Decimal, InvalidOperation
 import json
 import re
 import sys
 
-with open(sys.argv[1], encoding="utf-8") as source:
-    profile = json.load(source)
-os_release = profile["os"]
-aws = profile["aws_cli"]
-package = aws.get("package", "") if aws["strategy"] == "native-awscli2" else ""
-alternate = (aws.get("alternate") or {}).get("strategy", "")
-packages = profile["packages"]
-safe_package = r"[A-Za-z0-9][A-Za-z0-9_.+-]*"
-if not (
-    profile["schema"] == 1
-    and re.fullmatch(r"[a-z0-9-]+/[0-9]+", profile["id"])
-    and profile["status"] in ("candidate", "preview", "unavailable")
-    and re.fullmatch(r"[a-z0-9._-]+", os_release["id"])
-    and re.fullmatch(r"[0-9]+", str(os_release["version_major"]))
-    and os_release["arch"] == "x86_64"
-    and profile["package_manager"] in ("dnf", "dnf5")
-    and profile["selinux"]["required_mode"] == "enforcing"
-    and aws["strategy"] in ("native-awscli2", "aws-official-zip")
-    and (not package or re.fullmatch(safe_package, package))
-    and (aws["strategy"] != "native-awscli2" or package)
-    and alternate in ("", "aws-official-zip")
-    and isinstance(packages, list)
-    and all(re.fullmatch(safe_package, name) for name in packages)
-    and (profile["status"] == "unavailable" or packages)
-):
+def matches(value, pattern):
+    return isinstance(value, str) and re.fullmatch(pattern, value) is not None
+
+
+def list_matches(value, pattern):
+    return isinstance(value, list) and all(matches(item, pattern) for item in value)
+
+
+def optional_list(obj, key):
+    value = obj.get(key)
+    return [] if value is None or value is False else value
+
+
+def profile_fields(profile):
+    if not isinstance(profile, dict):
+        raise ValueError("Profile must be an object")
+    schema = profile.get("schema")
+    distro = profile.get("os")
+    selinux = profile.get("selinux")
+    aws = profile.get("aws_cli")
+    paths = profile.get("paths")
+    if paths is None:
+        paths = {}
+    if not all(isinstance(obj, dict) for obj in (distro, selinux, aws, paths)):
+        raise ValueError("Profile sections must be objects")
+
+    major = distro.get("version_major")
+    if isinstance(major, Decimal):
+        major = str(major)
+    strategy = aws.get("strategy")
+    package = aws.get("package") if strategy == "native-awscli2" else ""
+    alternate = aws.get("alternate")
+    packages = profile.get("packages")
+    code = optional_list(paths, "ovmf_code")
+    variables = optional_list(paths, "ovmf_vars")
+    package_pattern = r"[A-Za-z0-9][A-Za-z0-9_.+-]*"
+    path_pattern = r"/[^\x00-\x1f\x7f-\x9f\ud800-\udfff]+"
+    if not (
+        isinstance(schema, Decimal) and schema == 1
+        and matches(profile.get("id"), r"[a-z0-9-]+/[0-9]+")
+        and profile.get("status") in ("candidate", "preview", "unavailable")
+        and matches(distro.get("id"), r"[a-z0-9._-]+")
+        and matches(major, r"[0-9]+")
+        and distro.get("arch") == "x86_64"
+        and profile.get("package_manager") in ("dnf", "dnf5")
+        and list_matches(packages, package_pattern)
+        and list_matches(optional_list(profile, "optional_packages"), package_pattern)
+        and (profile["status"] == "unavailable" or packages)
+        and selinux.get("required_mode") == "enforcing"
+        and list_matches(optional_list(paths, "qemu_system"), path_pattern)
+        and list_matches(code, path_pattern)
+        and list_matches(variables, path_pattern)
+        and len(code) == len(variables)
+        and (strategy == "aws-official-zip" or (strategy == "native-awscli2" and matches(package, package_pattern)))
+        and (alternate is None or (isinstance(alternate, dict) and alternate.get("strategy") == "aws-official-zip"))
+    ):
+        raise ValueError("Profile fields are invalid")
+    return (
+        profile["id"], profile["status"], distro["id"], major, distro["arch"],
+        profile["package_manager"], strategy, package, "" if alternate is None else alternate["strategy"],
+        json.dumps(packages, separators=(",", ":")),
+    )
+
+
+try:
+    with open(sys.argv[1], encoding="utf-8-sig") as source:
+        fields = profile_fields(json.load(source, parse_int=Decimal, parse_float=Decimal))
+except (OSError, ValueError, InvalidOperation):
     raise SystemExit("Invalid host setup profile")
-print(
-    profile["id"], profile["status"], os_release["id"], os_release["version_major"],
-    os_release["arch"], profile["package_manager"], aws["strategy"], package, alternate,
-    json.dumps(packages, separators=(",", ":")), sep="\n",
-)
+print(*fields, sep="\n")
 PY
 }
 

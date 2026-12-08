@@ -21,6 +21,8 @@ doc-provenance:
 | Official repository OCI | `tests/oci-run-guest.sh` | Pinned Oracle and Azure Linux matrix. Separate Photon OCI component results are listed below |
 | EC2 | `build --apply` and `smoke --apply` | Target-host acceptance procedure for Nested KVM, actual vendor media, guest boot, private AMI, Nitro, and SSM |
 
+Version 0.15.2 passed 405 checks with zero failures or skips on Bash 5.2.37 with Python 3.12.16. The run covered 84 syntax and source-mode checks, 2 ShellCheck 0.11.0 invocations, and 319 Bats 1.14.0 cases (7 CLI, 19 harness, and 293 regression) across 22 reconciled TAP/JUnit pairs.
+
 Version 0.15.1 passed 404 checks with zero failures or skips on Bash 5.2.21 with Python 3.13.18. The run covered 84 syntax and source-mode checks, 2 ShellCheck 0.11.0 invocations, and 318 Bats 1.14.0 cases (7 CLI, 19 harness, and 292 regression) across 22 reconciled TAP/JUnit pairs. Version 0.15.0 passed its 402 checks on Bash 5.2.37 with Python 3.12.16. The host setup cases use command doubles and disposable configuration files. Live host setup and reboot are part of EC2 acceptance.
 
 Version 0.14.1 passed 384 checks with zero failures or skips on Bash 5.2.21 with Python 3.13.18. The run covered 82 syntax checks, 2 ShellCheck invocations, and 300 Bats cases (7 CLI, 19 harness, and 274 regression) across 21 reconciled TAP/JUnit pairs.
@@ -204,7 +206,7 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Unattended build and checkpoint recovery | `builder-test-automation.bats` | 12 |
 | Azure Linux repository-backed installation | `builder-test-azure-repository.bats` | 3 |
 | Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 50 |
-| Profile-driven build host setup | `builder-test-host-setup.bats` | 10 |
+| Profile-driven build host setup | `builder-test-host-setup.bats` | 11 |
 | Install lifecycle, disk export, and AMI publishing | `builder-test-lifecycle.bats` | 35 |
 | Oracle Linux repository and UEK selection | `builder-test-oracle-repository.bats` | 5 |
 | Oracle Linux UEFI and guest evidence | `builder-test-oracle-uefi.bats` | 17 |
@@ -216,7 +218,7 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Official OCI RPM planning, resolution, and reconciliation | `oci-test-rpm-policy.bats` | 9 |
 | Photon ISO installer, guest proof, VMDK, and publication contracts | `builder-test-photon-iso.bats` | 7 |
 | Azure GPT, LVM, and ext4 root growth | `linux-test-azure-root-growth.bats` | 5 |
-| **Total** | **22 suites** | **318** |
+| **Total** | **22 suites** | **319** |
 
 The Bats assertions cover accepted and rejected requests, expected mock argument boundaries, file state, and the absence of writes or calls in guarded paths. The kernel transition fixture runs Python internals with guest writes and host commands replaced by test observation hooks. OCI matrix cases exercise local evidence handling. Use the container runner for the separate OCI qualification procedure.
 
@@ -230,13 +232,15 @@ The direct filtered command is useful for diagnosis. The strict regression gate 
 
 ### Build host setup and SELinux policy
 
-Run the setup and readiness suites with the pinned Bats runtime. The setup doubles capture package-manager calls and use a disposable SELinux configuration. Readiness doubles cover Enforcing, rejected default Permissive, an explicit Permissive opt-in with the JSON and stderr warning, and refusal of Disabled or unavailable SELinux. They also check that another failed prerequisite still blocks an opted-in run, and that a run keeps the exception on record after a later operation on an Enforcing host.
+Run the setup and readiness suites with the pinned Bats runtime. The setup doubles capture package-manager calls and use a disposable SELinux configuration. The profile validation case compares setup plans for all six shipped host profiles with and without `jq`, and checks that both paths reject malformed profiles before invoking a package manager. Readiness doubles cover Enforcing, rejected default Permissive, an explicit Permissive opt-in with the JSON and stderr warning, and refusal of Disabled or unavailable SELinux. They also check that another failed prerequisite still blocks an opted-in run, and that a run keeps the exception on record after a later operation on an Enforcing host.
 
 ```bash
 bats --formatter tap tests/builder-test-host-setup.bats tests/builder-test-host-guest.bats
 ```
 
-Qualify the setup on a disposable AL2023 instance before using it on a reusable builder. Record the starting RPMs and SELinux mode. Run `tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan`, then apply the plan with `sudo` and `--apply`. Retain the JSON and stderr in the external evidence directory. Check the selected package manager and AWS CLI source, persistent mode, runtime mode, and `selinux.reboot_required`. When prompted by the report, reboot and reconnect. Rerun setup to verify idempotence, then run the default `host-check` under the build user's account. Confirm Enforcing and `ready: true` with KVM, firmware, and networking evidence. Repeat on the RHEL 10 family as appropriate, and track the AL2027 preview independently. [Host setup contract](SPEC.md#build-host-setup) / [Amazon Linux 2023 Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+On 2026-12-09 JST, a Debian 13 user namespace with temporary `/opt` and `/tmp` exercised the locked AWS CLI ZIP download, detached signature verification, installation, and local probe. The probe reported AWS CLI 2.43.3 and `ready: true`. Testing native RPM absence and fallback selection with the complete setup command remains part of supported-host qualification.
+
+Qualify the setup on a disposable AL2023 instance before using it on a reusable builder. Record the AMI ID and name, the starting SELinux mode, and the output and exit status of separate RPM queries for `coreutils` and `coreutils-single`. Run `tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan`, then apply the plan with `sudo` and `--apply`. Retain the JSON and stderr in the external evidence directory. Check the selected package manager and AWS CLI source, persistent mode, runtime mode, and `selinux.reboot_required`. When prompted by the report, reboot and reconnect. Capture `getenforce`, the context of `/etc/selinux/config`, and boot AVC observations if audit is available. Rerun setup to verify idempotence, then run the default `host-check` under the build user's account. Confirm Enforcing and `ready: true` with KVM, firmware, and networking evidence. Repeat on the RHEL 10 family as appropriate, and record native DNF5 results on the AL2027 preview independently. [Host setup contract](SPEC.md#build-host-setup) / [Amazon Linux 2023 Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 
 For an explicitly authorized Permissive diagnostic, capture the default rejection first. Then use `host-check --allow-selinux-permissive` and set `allow_selinux_permissive` to `true` in the top-level build configuration. Record the difference in exit status, the warning on stderr, and `selinux.permissive_used: true` in the host report. Keep the active policy and all the normal guest checks. Run the release qualification procedure below with the host in Enforcing mode.
 

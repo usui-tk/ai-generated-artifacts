@@ -211,7 +211,7 @@ The build accepts Amazon Linux 2023, Amazon Linux 2027 public preview, RHEL 10, 
 
 #### Build-host setup
 
-`tools/setup-build-host.sh --host-profile ID --plan` previews setup without writing configuration, installing RPMs, or querying repositories. It matches the selected profile to the local OS ID, major version, and architecture. The host can read the plan using the vendor Python runtime when `jq` is missing. Apply installs the initial `jq` dependency where needed and uses the profile's package manager to install required RPMs.
+`tools/setup-build-host.sh --host-profile ID --plan` previews setup without writing configuration, installing RPMs, or querying repositories. It matches the selected profile to the local OS ID, major version, and architecture. When `jq` is missing, setup uses the vendor Python runtime to validate the profile before any package installation. Apply installs `jq` where needed and uses the profile's package manager to install required RPMs. The [host setup regression](TESTING.md#build-host-setup-and-selinux-policy) compares the two validation paths.
 
 Setup also ensures `curl` and `gpg` are available for verified ISO acquisition, installing the distribution packages that provide those commands when needed.
 
