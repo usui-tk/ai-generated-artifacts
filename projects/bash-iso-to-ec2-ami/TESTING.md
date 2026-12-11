@@ -112,7 +112,7 @@ Use `<scope>-<role>-<subject>.<ext>` for Bash, Bats, and data files. Use `<scope
 
 Run from the project root. The default selects every tier. Give each selected ID with its own `--tier`. Each tier runs once in registry order, including when its descriptive ID is selected more than once. `--list` reports the registered launcher filenames in that order, and `--help` lists the descriptive IDs. The runner exits 0 for successful checks, 1 for test failures or for skips under strict mode, and 2 for invalid options. Keep audit captures outside the checkout.
 
-Use the [release review checklist](review-checklist.md) before handing off a candidate. Record the exact candidate tree, check results, and outstanding acceptance work outside the repository. For the Claude review ZIP, place the completed record in `non-repository/SELF-REVIEW-RESULT.ja.md`.
+Use the [release review checklist](review-checklist.md) before handing off a candidate. Record the exact candidate tree, check results, and outstanding acceptance work outside the repository.
 
 | `--tier` selector | Launcher in `tests/` |
 | --- | --- |

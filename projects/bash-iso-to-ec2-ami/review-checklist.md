@@ -2,9 +2,9 @@
 
 Use the checklist from the candidate under review. [TESTING.md](TESTING.md) defines the local gates and live acceptance procedures. [SPEC.md](SPEC.md) defines the behavior that those checks verify.
 
-1. Before sending a candidate to Claude, copy the [review record](#review-record-template) to the external evidence directory. Record one result per check ID as **Pass**, **Needs changes**, **Not run**, or **Not applicable**, with evidence or a reason.
+1. Before handing a candidate to review, copy the [review record](#review-record-template) to the external evidence directory. Record one result per check ID as **Pass**, **Needs changes**, **Not run**, or **Not applicable**, with evidence or a reason.
 2. Match findings to the candidate diff and test evidence. Recheck affected items against the final candidate after a correction. Keep check IDs stable and carry open finding IDs forward with their owners and next steps.
-3. Include this checklist with the project files in the candidate ZIP. Keep the completed record and other handoff material under `non-repository/`. Record live acceptance against the exact committed revision after intake.
+3. Keep the completed record and other review material outside the repository. Record live acceptance against the exact committed revision after intake.
 
 ## 1. Baseline and diff
 
@@ -14,7 +14,7 @@ Use the checklist from the candidate under review. [TESTING.md](TESTING.md) defi
 | BASE-02 | Apply the patch in a clean review worktree. Compare the changed paths, executable bits, whitespace check, and resulting project tree with the proposed candidate. |
 | BASE-03 | Map requirements and audit finding IDs to the affected paths and checks. For each deferred finding, record the remaining work, reason, and owner. |
 
-Run from the repository root in a disposable clean worktree. Set `base` to the expected full commit SHA and `patch_path` to the absolute path of the extracted review patch. Compare the printed base and candidate project trees with the handoff.
+Run from the repository root in a disposable clean worktree. Set `base` to the expected full commit SHA and `patch_path` to the absolute path of the review patch. Compare the printed base and candidate project trees with the review request.
 
 ```bash
 (
@@ -128,37 +128,6 @@ Run the document checks from the full repository root. The reconstructed doc-set
 )
 ```
 
-## 4. Packaging and handoff
-
-| ID | Check |
-| --- | --- |
-| PACK-01 | Compare the files, bytes, and executable bits under `repository/projects/bash-iso-to-ec2-ami/` with the candidate project tree, including this checklist. Store review records, logs, patches, and handoff messages under `non-repository/`. Exclude credentials and private keys from shared material. |
-| PACK-02 | Check ZIP extraction and CRC. Verify that the internal manifest covers every regular file except itself and that each SHA-256 matches. Record the ZIP name, size, and SHA-256 in the separate handoff. |
-| HAND-01 | Give the maintainer the request ID, base commit, base and candidate project trees, changed paths, review patch, test results, and open items. Confirm that the standalone and packaged requests identify the same candidate. |
-| HAND-02 | The maintainer sends the request and ZIP to Claude. Match the returned request ID and candidate identifiers. Require a disposition for each finding and actual rerun results. For any follow-up patch, record its base and expected resulting tree. |
-| HAND-03 | Use `git apply` for a raw review diff. Obtain an email-format patch for `git am` intake and record the resulting commit SHA after the maintainer applies and pushes it. For work jointly developed by the maintainer and Codex, verify that the maintainer is the author and that the commit contains `Co-authored-by: Codex <codex@openai.com>`. Track additional Claude-authored changes as separate commits. |
-| HAND-04 | After intake, reconcile the shared commit, resulting project tree, and live evidence. Record which stages passed and which are pending. Carry open findings into the next review under the same IDs. |
-
-Set `zip_path` to the absolute path of the archive and `review_extract` to a new empty directory. Compare the printed digest with the handoff. Inspect the entry names for duplicates and confirm that they stay within `repository/` and `non-repository/` before extracting.
-
-```bash
-(
-  set -euo pipefail
-  sha256sum "$zip_path"
-  unzip -t "$zip_path"
-  unzip -Z1 "$zip_path"
-)
-```
-
-```bash
-(
-  set -euo pipefail
-  unzip -q "$zip_path" -d "$review_extract"
-  cd "$review_extract"
-  sha256sum --check --strict non-repository/MANIFEST.sha256
-)
-```
-
 ## Review record template
 
 ```markdown
@@ -168,7 +137,6 @@ Set `zip_path` to the absolute path of the archive and `review_extract` to a new
 - Published base commit and actual parent commit
 - Base and candidate project trees, and intake commit SHA when available
 - Changed paths, scope, and previous finding IDs
-- ZIP name, size, SHA-256, and number of matching manifest entries
 - Gate environment, tool versions, exact command, exit status, per-tier totals, and TAP/JUnit location
 - Document check commands and results
 - Post-commit host identity and tested SHA, guest run IDs, VMDK hashes, and evidence paths when available
@@ -196,12 +164,6 @@ Set `zip_path` to the absolute path of the archive and `review_extract` to a new
 | DEP-02 | | | |
 | DOC-01 | | | |
 | DOC-02 | | | |
-| PACK-01 | | | |
-| PACK-02 | | | |
-| HAND-01 | | | |
-| HAND-02 | | | |
-| HAND-03 | | | |
-| HAND-04 | | | |
 ```
 
 See [evidence retention](TESTING.md#evidence-retention) for what to store outside the checkout. [Repository agent guide](https://github.com/usui-tk/ai-generated-artifacts/blob/main/AGENTS.md)
