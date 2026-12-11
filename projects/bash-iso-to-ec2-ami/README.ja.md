@@ -33,6 +33,7 @@ Nested KVM が利用できるホストで、OS インストールメディアか
 
 - [SPEC.md](SPEC.md) に動作仕様とリポジトリへの受け入れ状態を記載しています。
 - [TESTING.md](TESTING.md) にローカルテスト、OCI マトリクス、EC2 受入確認を記載しています。
+- [リリースレビューチェックリスト（英語）](review-checklist.md) に候補版の確認手順と結果記録のひな形を記載しています。
 - [CHANGELOG.md](CHANGELOG.md) にバージョンごとの変更を記載しています。
 - [リポジトリのエージェント向けガイド](https://github.com/usui-tk/ai-generated-artifacts/blob/main/AGENTS.md) に共通規約と変更手順を記載しています。
 
@@ -46,7 +47,7 @@ Nested KVM が利用できるホストで、OS インストールメディアか
 | `profiles/` | `amazon-linux-2023/`、`amazon-linux-2027/`、`azure-linux-4.0/`、`oracle-linux-10/`、`photon-os-5.0/` など、OS とバージョンが同じ階層に並ぶ |
 | `config/` | 設定例、VM Import 用 IAM テンプレート、AWS CLI 共通のバージョン固定情報 |
 | `tests/` | 共通ランナー、スコープ別プレフィックス付きの Bats ケース・起動スクリプト・補助ツール、OCI イメージ定義、コミット対象のフィクスチャ |
-| `README.md`、`README.ja.md`、`SPEC.md`、`TESTING.md`、`CHANGELOG.md` | 利用者および保守担当者向け文書 |
+| `README.md`、`README.ja.md`、`SPEC.md`、`TESTING.md`、`review-checklist.md`、`CHANGELOG.md` | 利用者および保守担当者向け文書 |
 
 インストールメディア、署名済み RPM やダウンロードしたテスト資材、AWS 環境を含む実行設定、出力イメージ、ログ、エビデンスはリポジトリ外の作業フォルダに置いてください。
 
@@ -74,22 +75,87 @@ aws ec2 describe-instance-types --region "$aws_region" \
 
 新規インスタンスでは、起動時に **高度な詳細** の **ネストされた仮想化** を有効にします。EC2 CLI の起動オプションは `--cpu-options NestedVirtualization=enabled` です。既存インスタンスは停止し、**アクション > インスタンスの設定 > CPU オプションの変更** で有効化してから起動します。CLI で変更する場合は、意図したコア数とコアあたりのスレッド数を維持して `modify-instance-cpu-options` の `--nested-virtualization enabled` を使います。[EC2 のネストされた仮想化](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html)
 
-ビルドホストで、`builder_host_profile` を実際の OS に合わせます。読み取り専用のプランを確認し、管理者権限で適用します。セットアップは必要な RPM を導入し、AWS CLI v2 は OS リポジトリの RPM を優先します。プロファイルが許可する場合は固定版の AWS 署名付きインストーラーを使います。SELinux の永続設定は Enforcing にします。[ビルドホストの仕様](SPEC.md#b2-inputs)
+セットアップは、選択したプロファイルの RPM を導入します。AWS CLI v2 は OS リポジトリの RPM を優先し、照会で対象 RPM が見つからずプロファイルが許可する場合は、固定版の署名付きインストーラーを使います。実際のホスト OS と SELinux モードに合わせて手順を選びます。[ビルドホストの仕様](SPEC.md#b2-inputs)
+
+#### Amazon Linux 2023（SELinux Permissive）
+
+Amazon Linux 2023 は既定で SELinux が有効な Permissive で起動します。`getenforce` で現在のモードを確認します。現在 Permissive のホストで明示的に許可された診断を行う場合は、セットアップの計画・適用とホスト検査に例外を指定します。`host-check` はビルドを実行するユーザーで実行します。[Amazon Linux 2023 の SELinux 既定値](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html)
 
 ```bash
-builder_host_profile=amazon-linux/2023
-./tools/setup-build-host.sh --host-profile "$builder_host_profile" --plan
-sudo ./tools/setup-build-host.sh --host-profile "$builder_host_profile" --apply
+getenforce
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023 --allow-selinux-permissive
 ```
 
-`selinux.reboot_required: true` が表示されたら `sudo reboot` を実行し、再接続します。ビルドを実行するユーザーでプロジェクトのディレクトリに移動し、同じプロファイルを指定して `host-check` を実行します。`ready: true`、KVM、ファームウェア、ネットワーク方式、SELinux の実行時モードを確認してから ISO を使います。Amazon Linux 2023 の既定は Permissive です。[Amazon Linux 2023 の SELinux 既定値](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html) / [Enforcing への変更](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+診断用のセットアップは、現在の SELinux 設定のまま必要なパッケージを導入します。例外を使ったセットアップは `selinux.reboot_required: false` を返します。セットアップと `host-check` は標準エラーに警告を出し、JSON に `selinux.permissive_used: true` と `selinux-permissive-allowed` を記録します。ビルド前に `host-check` の `ready: true` を確認します。
+
+ゲストのビルド設定例をコピーし、次の項目をトップレベルに指定します。例外を使った記録は `host-evidence.json` の `selinux.permissive_used_in_run: true` に残ります。同じ run の後続操作を Enforcing で実行した場合も、この記録を引き継ぎます。
+
+```json
+{
+  "host_profile": "amazon-linux/2023",
+  "allow_selinux_permissive": true
+}
+```
+
+後述の [Oracle Linux 10](#oracle-linux-10) と [Azure Linux 4.0](#azure-linux-40) の手順で、両方の公式 ISO を取得・検証します。チェックアウト外の下記ディレクトリに設定を `oracle-diagnostic.json` と `azure-diagnostic.json` として保存します。それぞれに `iso.path` と、ゲストごとに新しい固有の `run_id` を指定します。Oracle の VMDK 出力が成功してから Azure のビルドを開始します。
 
 ```bash
-builder_host_profile=amazon-linux/2023
-./build-iso-to-ec2-ami.sh host-check --host-profile "$builder_host_profile"
+run_dir="$HOME/iso-to-ec2-ami-work"
+./build-iso-to-ec2-ami.sh build --config "$run_dir/oracle-diagnostic.json" --apply --build-only &&
+  ./build-iso-to-ec2-ami.sh build --config "$run_dir/azure-diagnostic.json" --apply --build-only
 ```
 
-SELinux が有効な Permissive ホストで実行する場合は、ビルド設定のトップレベルに `"allow_selinux_permissive": true` を追加します。同じ例外条件でホストを検査するときは、`host-plan` または `host-check` に `--allow-selinux-permissive` を付けます。ホストの JSON に例外を記録し、標準エラーに警告を出します。この記録は同じ実行の以降の操作にも引き継がれ、ホストを Enforcing に戻した後の操作でも残ります。ゲストの SELinux 要件と Enforcing ホストでの受入手順も適用します。[実環境受入](TESTING.md#ec2-acceptance)
+診断は検証済み VMDK の出力で終了し、AWS への公開処理は行いません。正式な受入は Enforcing のホストで、新しい run ID を使ってビルドから実施します。`publish` と `smoke` は正式な受入で実行します。
+
+Amazon Linux 2023 で正式なホスト受入を行う場合は、通常のセットアップで Enforcing を設定します。ビルド設定では `host_profile` に `amazon-linux/2023` を指定し、`allow_selinux_permissive` は `false` を指定するか省略します。適用後に `selinux.reboot_required: true` が表示されたら、`sudo reboot` を実行して再接続します。Enforcing が有効になったら、ビルドを実行するユーザーで `host-check` を実行します。[Enforcing への変更](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+
+```bash
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply
+```
+
+```bash
+getenforce
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023
+```
+
+#### RHEL 10 系（SELinux Enforcing）
+
+RHEL 10 の既定は Enforcing です。ビルドホストで `getenforce` を実行して Enforcing を確認し、実際のディストリビューションに合うプロファイルを指定します。[RHEL 10 の SELinux モード](https://docs.redhat.com/ja/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes)
+
+| ビルドホスト | プロファイル ID |
+| --- | --- |
+| Red Hat Enterprise Linux 10 | `rhel/10` |
+| AlmaLinux 10 | `almalinux/10` |
+| Rocky Linux 10 | `rocky/10` |
+| Oracle Linux 10 | `oracle-linux/10` |
+
+```bash
+host_profile=rhel/10
+getenforce
+./tools/setup-build-host.sh --host-profile "$host_profile" --plan
+sudo ./tools/setup-build-host.sh --host-profile "$host_profile" --apply
+```
+
+現在のモードと起動時の設定が Enforcing のホストでは、`selinux.reboot_required: false` が返ります。セットアップが `true` を返した場合は再起動して再接続します。ビルドを実行するユーザーでホストを検査し、`ready: true`、`selinux.mode: "Enforcing"`、`selinux.permissive_used: false` を確認します。ISO を使う前に、KVM、ファームウェア、ネットワーク方式も確認します。
+
+```bash
+host_profile=rhel/10
+./build-iso-to-ec2-ami.sh host-check --host-profile "$host_profile"
+```
+
+ゲストのビルド設定例をコピーし、次の項目をトップレベルに指定します。`host_profile` は実際のホストに合わせます。`allow_selinux_permissive` を省略した場合も既定の Enforcing 要件が適用されます。
+
+```json
+{
+  "host_profile": "rhel/10",
+  "allow_selinux_permissive": false
+}
+```
+
+どちらのホストでも、正式な EC2 受入では新しい run ごとに `host-evidence.json` の `selinux.permissive_used_in_run: false` とゲストの SELinux 要件を確認します。[実環境受入](TESTING.md#ec2-acceptance)
 
 ### Oracle Linux 10
 
@@ -172,7 +238,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.15.2 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.16.0 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 
@@ -216,7 +282,7 @@ ChatGPT Work の Linux 実行環境で QEMU を利用できる場合、ChatGPT �
 | --- | --- |
 | `--config FILE` | ビルド操作。設定内の相対パスは設定ファイルの場所が基準 |
 | `--host-profile ID` | ホストセットアップ、`host-plan`、`host-check` で使用。例は `amazon-linux/2023` |
-| `--allow-selinux-permissive` | `host-plan` と `host-check` で使用。ビルド操作では JSON の `allow_selinux_permissive` で指定 |
+| `--allow-selinux-permissive` | ホストセットアップ（`--plan`、`--apply`）、`host-plan`、`host-check` で使用。ビルド操作では JSON のトップレベルで `allow_selinux_permissive` を指定 |
 | `--aws-cli-fixtures DIR` | ホストセットアップの `--apply` で、署名付きインストーラーが必要な場合に固定版の AWS CLI ZIP と分離署名を指定 |
 | `--resume` | `install` で既存のインストール先を再開 |
 | `--fresh`、`--nvme` | `boot` でメディアなしの起動を検証し、必要に応じて NVMe コントローラーを使用 |

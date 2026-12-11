@@ -18,6 +18,24 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
+### Added
+
+- Allow host setup to provision packages on an active SELinux Permissive
+  host for diagnostics with `--allow-selinux-permissive`. Setup preserves
+  the SELinux configuration in this case and records a warning.
+- Add the English [release review checklist](review-checklist.md) and
+  result template to the project documentation.
+
+### Changed
+
+- Document separate setup and readiness procedures for Amazon Linux 2023
+  and the RHEL 10 family. Clarify where to check the current SELinux mode
+  and where to check a run's cumulative Permissive history.
+- Extend regression coverage for trailing newlines in host profile fields.
+  `host-plan` and `host-check` already used strict profile validation.
+
 ## [0.15.2] - 2026-12-09
 
 ### Fixed

@@ -17,9 +17,10 @@ source "$TOOL_ROOT/lib/host.sh"
 die() { printf 'Host setup: %s\n' "$*" >&2; exit 1; }
 
 setup_usage() {
-    printf '%s\n' 'Usage: setup-build-host.sh --host-profile ID (--plan|--apply) [--aws-cli-fixtures DIR]' \
+    printf '%s\n' 'Usage: setup-build-host.sh --host-profile ID (--plan|--apply) [--allow-selinux-permissive] [--aws-cli-fixtures DIR]' \
         '  --plan   Report the local state and packages to provision.' \
-        '  --apply  Install missing packages and configure SELinux Enforcing.' \
+        '  --apply  Install missing packages and configure SELinux Enforcing by default.' \
+        '  --allow-selinux-permissive  Prepare an active Permissive host for diagnostics with a warning.' \
         '  --aws-cli-fixtures DIR  Supply the pinned ZIP and detached signature for fallback.'
 }
 
@@ -179,13 +180,18 @@ PY
 setup_report() {
     local operation=$1 status=$2 profile_id=$3 manager=$4 packages=$5 strategy=$6 package=$7 source=$8
     local runtime=$9 configured=${10} needs_change=${11} changed=${12} reboot=${13}
+    local permissive_allowed=${14} permissive_used=${15} warnings='[]'
+    if [[ $permissive_used == true ]]; then warnings='["selinux-permissive-allowed"]'; fi
     # All interpolated values are fixed enumerations, validated manifest identifiers, or pre-encoded JSON.
     printf '{"operation":"%s","status":"%s","profile_id":"%s","package_manager":"%s","packages":%s,' \
         "$operation" "$status" "$profile_id" "$manager" "$packages"
     printf '"iso_acquisition_commands":["curl","gpg"],'
     printf '"aws_cli":{"strategy":"%s","package":"%s","verified_source":"%s"},' "$strategy" "$package" "$source"
-    printf '"selinux":{"runtime_mode":"%s","configured_mode":"%s","required_mode":"Enforcing","configuration_change_required":%s,"configuration_changed":%s,"reboot_required":%s}}\n' \
-        "$runtime" "$configured" "$needs_change" "$changed" "$reboot"
+    printf '"selinux":{"runtime_mode":"%s","configured_mode":"%s","required_mode":"Enforcing",' "$runtime" "$configured"
+    printf '"configuration_change_required":%s,"configuration_changed":%s,"reboot_required":%s,' \
+        "$needs_change" "$changed" "$reboot"
+    printf '"permissive_allowed":%s,"permissive_used":%s},"warnings":%s}\n' \
+        "$permissive_allowed" "$permissive_used" "$warnings"
 }
 
 # An empty result only indicates absence when the enabled repositories supplied the
@@ -284,6 +290,7 @@ setup_main() {
     local profile_id='' operation='' fixtures='' config runtime configured cmdline os version arch bootstrap
     local manager strategy package alternate packages entry aws_source=not-checked
     local reboot=false needs_change=false changed=false status=planned
+    local permissive_allowed=false permissive_used=false
     local -a profile=() missing=() required=()
 
     while (( $# > 0 )); do
@@ -294,6 +301,9 @@ setup_main() {
             --plan|--apply)
                 [[ -z $operation ]] || die 'Supply exactly one operation.'
                 operation=${1#--} ;;
+            --allow-selinux-permissive)
+                [[ $permissive_allowed == false ]] || die 'Pass --allow-selinux-permissive once.'
+                permissive_allowed=true ;;
             --aws-cli-fixtures)
                 [[ $# -ge 2 && -n $2 && -z $fixtures ]] || die 'Supply one fixture directory.'
                 fixtures=$2; shift ;;
@@ -339,10 +349,17 @@ setup_main() {
     esac
     case "$runtime" in
         Enforcing) ;;
-        Permissive) reboot=true ;;
+        Permissive)
+            if [[ $permissive_allowed == true ]]; then
+                [[ $configured != disabled ]] || die 'Cannot use the SELinux Permissive exception with SELINUX=disabled.'
+                permissive_used=true
+                printf '%s\n' 'Host setup: warning: SELinux Permissive exception in use for diagnostics.' >&2
+            else
+                reboot=true
+            fi ;;
         *) die "SELinux is not active ($runtime). Enable SELinux and complete the OS relabel before applying setup." ;;
     esac
-    [[ $configured == enforcing ]] || needs_change=true
+    if [[ $configured != enforcing && $permissive_used == false ]]; then needs_change=true; fi
 
     if [[ $operation == apply ]]; then
         if ! command -v jq >/dev/null; then
@@ -375,7 +392,7 @@ setup_main() {
         fi
     fi
     setup_report "$operation" "$status" "$profile_id" "$manager" "$packages" "$strategy" "$package" "$aws_source" \
-        "$runtime" "$configured" "$needs_change" "$changed" "$reboot"
+        "$runtime" "$configured" "$needs_change" "$changed" "$reboot" "$permissive_allowed" "$permissive_used"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

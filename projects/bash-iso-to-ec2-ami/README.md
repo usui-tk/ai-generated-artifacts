@@ -33,6 +33,7 @@ Oracle Linux 10, Azure Linux 4.0, and Photon OS 5.0 have unattended ISO profiles
 
 - [SPEC.md](SPEC.md) covers the operating contract and repository intake status.
 - [TESTING.md](TESTING.md) covers local tests, the OCI matrix, and EC2 acceptance.
+- [Release review checklist](review-checklist.md) provides repeatable candidate checks and a result template.
 - [CHANGELOG.md](CHANGELOG.md) records changes by version.
 - [Repository agent guide](https://github.com/usui-tk/ai-generated-artifacts/blob/main/AGENTS.md) covers governance and contribution requirements.
 
@@ -46,7 +47,7 @@ Oracle Linux 10, Azure Linux 4.0, and Photon OS 5.0 have unattended ISO profiles
 | `profiles/` | Direct OS/version siblings such as `amazon-linux-2023/`, `amazon-linux-2027/`, `azure-linux-4.0/`, `oracle-linux-10/`, and `photon-os-5.0/` |
 | `config/` | Config examples, VM Import IAM template, and shared AWS CLI artifact lock |
 | `tests/` | Common runner and scope-prefixed Bats cases, launchers, support tools, OCI image definitions, and checked-in fixtures |
-| `README.md`, `README.ja.md`, `SPEC.md`, `TESTING.md`, `CHANGELOG.md` | Operator and maintainer documentation |
+| `README.md`, `README.ja.md`, `SPEC.md`, `TESTING.md`, `review-checklist.md`, `CHANGELOG.md` | Operator and maintainer documentation |
 
 Set aside a working directory outside the checkout for install media, signed RPMs and other downloaded fixtures, run configurations containing AWS details, output images, logs, and evidence.
 
@@ -74,22 +75,87 @@ aws ec2 describe-instance-types --region "$aws_region" \
 
 At launch, enable **Nested virtualization** under **Advanced details**. The EC2 CLI launch option is `--cpu-options NestedVirtualization=enabled`. To change an existing instance, stop it, select **Actions > Instance settings > Change CPU options**, enable Nested virtualization, and start it. For CLI changes use `modify-instance-cpu-options` with `--nested-virtualization enabled` and retain the intended core and thread counts. [EC2 nested virtualization](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html)
 
-On the build host, set `builder_host_profile` to the actual OS. Review the read-only setup plan, then apply the selected profile as an administrator. The setup installs the required RPMs, prefers a native AWS CLI v2 RPM, and uses the pinned signed AWS installer where the profile allows it. It sets the persistent SELinux mode to Enforcing. [Build host contract](SPEC.md#b2-inputs)
+Host setup installs the selected profile's RPMs. It prefers a native AWS CLI v2 RPM and uses the pinned, signed AWS installer when the profile permits it and a repository query confirms the native package is unavailable. Choose the workflow by host OS and the required SELinux mode. [Build host contract](SPEC.md#b2-inputs)
+
+#### Amazon Linux 2023 with SELinux Permissive
+
+Amazon Linux 2023 starts with SELinux enabled in Permissive mode by default. Run `getenforce` to confirm the current mode. For an explicitly authorized diagnostic on a host already in Permissive, select the exception when planning and applying setup and when checking readiness. Run `host-check` as the account that will run the build. [Amazon Linux 2023 SELinux defaults](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html)
 
 ```bash
-builder_host_profile=amazon-linux/2023
-./tools/setup-build-host.sh --host-profile "$builder_host_profile" --plan
-sudo ./tools/setup-build-host.sh --host-profile "$builder_host_profile" --apply
+getenforce
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023 --allow-selinux-permissive
 ```
 
-If setup reports `selinux.reboot_required: true`, run `sudo reboot` and reconnect. From the project directory, select the same profile and run `host-check` as the account that will run the build. Check `ready: true`, KVM access, firmware, network backend, and actual SELinux mode before using an ISO. Amazon Linux 2023 starts in Permissive by default. [Amazon Linux 2023 SELinux defaults](https://docs.aws.amazon.com/linux/al2023/ug/default-SELinux-modes-states.html) / [Change to Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+Diagnostic setup installs the required packages and leaves the SELinux configuration as it found it. When the exception is used, setup reports `selinux.reboot_required: false`. Setup and `host-check` emit a warning on stderr and record `selinux.permissive_used: true` and `selinux-permissive-allowed` in their JSON. Confirm `ready: true` in `host-check` before building.
+
+Set these top-level fields in your copy of the guest build example. The run records the exception in `host-evidence.json` as `selinux.permissive_used_in_run: true`, including after a later operation on the same run with an Enforcing host.
+
+```json
+{
+  "host_profile": "amazon-linux/2023",
+  "allow_selinux_permissive": true
+}
+```
+
+Use the media steps below for [Oracle Linux 10](#oracle-linux-10) and [Azure Linux 4.0](#azure-linux-40) to verify both vendor ISOs. Save the guest configurations outside the checkout as `oracle-diagnostic.json` and `azure-diagnostic.json` in the directory below. Set each `iso.path` and give each guest a fresh, distinct `run_id`. Start Azure after Oracle exports successfully.
 
 ```bash
-builder_host_profile=amazon-linux/2023
-./build-iso-to-ec2-ami.sh host-check --host-profile "$builder_host_profile"
+run_dir="$HOME/iso-to-ec2-ami-work"
+./build-iso-to-ec2-ami.sh build --config "$run_dir/oracle-diagnostic.json" --apply --build-only &&
+  ./build-iso-to-ec2-ami.sh build --config "$run_dir/azure-diagnostic.json" --apply --build-only
 ```
 
-For a run that explicitly accepts an enabled, Permissive host, add `"allow_selinux_permissive": true` to the top-level run configuration. Pass `--allow-selinux-permissive` to `host-plan` or `host-check` when inspecting that same exception. The host report records the exception and the command emits a warning on stderr. The run keeps that record for its later operations, including operations on a host that has returned to Enforcing. Guest SELinux requirements and the Enforcing host-qualification procedure still apply. [Acceptance procedure](TESTING.md#ec2-acceptance)
+The diagnostics end at verified VMDK export with no AWS publication. Start formal qualification on an Enforcing host with fresh run IDs and artifacts. Reserve `publish` and `smoke` for those runs.
+
+For formal host qualification on Amazon Linux 2023, use standard setup to configure Enforcing. Set `host_profile` to `amazon-linux/2023` and `allow_selinux_permissive` to `false` or omit it in the build JSON. After applying setup, run `sudo reboot` and reconnect when the report shows `selinux.reboot_required: true`. Run `host-check` as the build account after Enforcing is active. [Change to Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
+
+```bash
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply
+```
+
+```bash
+getenforce
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023
+```
+
+#### RHEL 10 family with SELinux Enforcing
+
+RHEL 10 defaults to Enforcing. Run `getenforce` to confirm Enforcing on the build host, then select the profile matching the host distribution. [RHEL 10 SELinux states and modes](https://docs.redhat.com/de/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes)
+
+| Build host | Profile ID |
+| --- | --- |
+| Red Hat Enterprise Linux 10 | `rhel/10` |
+| AlmaLinux 10 | `almalinux/10` |
+| Rocky Linux 10 | `rocky/10` |
+| Oracle Linux 10 | `oracle-linux/10` |
+
+```bash
+host_profile=rhel/10
+getenforce
+./tools/setup-build-host.sh --host-profile "$host_profile" --plan
+sudo ./tools/setup-build-host.sh --host-profile "$host_profile" --apply
+```
+
+A host already running with Enforcing and configured to start in Enforcing reports `selinux.reboot_required: false`. If setup reports `true`, reboot and reconnect. Run the readiness check as the build account and confirm `ready: true`, `selinux.mode: "Enforcing"`, and `selinux.permissive_used: false`. Review KVM, firmware, and the network backend before using an ISO.
+
+```bash
+host_profile=rhel/10
+./build-iso-to-ec2-ami.sh host-check --host-profile "$host_profile"
+```
+
+Set the following top-level fields in your copy of the guest build example, substituting the actual host profile. Omitting `allow_selinux_permissive` also uses the Enforcing default.
+
+```json
+{
+  "host_profile": "rhel/10",
+  "allow_selinux_permissive": false
+}
+```
+
+For formal EC2 acceptance on either host, check `selinux.permissive_used_in_run: false` in each new run's `host-evidence.json` and apply the guest SELinux checks. [Acceptance procedure](TESTING.md#ec2-acceptance)
 
 ### Oracle Linux 10
 
@@ -172,7 +238,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.15.2 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.16.0 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 
@@ -216,7 +282,7 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 | --- | --- |
 | `--config FILE` | Run commands. Relative JSON paths resolve from that file's directory |
 | `--host-profile ID` | Host setup, `host-plan`, and `host-check`, e.g. `amazon-linux/2023` |
-| `--allow-selinux-permissive` | `host-plan` and `host-check`. For build operations set `allow_selinux_permissive` in the JSON instead |
+| `--allow-selinux-permissive` | Host setup (`--plan` and `--apply`), `host-plan`, and `host-check`. For build operations, set `allow_selinux_permissive` in the top-level JSON |
 | `--aws-cli-fixtures DIR` | Host setup with `--apply`. Supply the pinned AWS CLI archive and detached signature when the signed installer is needed |
 | `--resume` | `install`, resume its existing target |
 | `--fresh`, `--nvme` | `boot`, isolated media-free verification and optional NVMe control |

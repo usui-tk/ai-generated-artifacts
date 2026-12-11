@@ -180,14 +180,103 @@ function test_setup_plan_read_only { #@test
         jq -e -s 'length == 1 and (.[0] |
             .operation == "plan" and .profile_id == "amazon-linux/2023" and
             .package_manager == "dnf" and (.packages | index("qemu-kvm")) != null and
-            .selinux.runtime_mode == "Permissive" and .selinux.configured_mode == "permissive")' <<< "$output"
+            .selinux.runtime_mode == "Permissive" and .selinux.configured_mode == "permissive" and
+            .selinux.permissive_allowed == false and .selinux.permissive_used == false and
+            .selinux.reboot_required == true and .warnings == [])' <<< "$output"
     done
     assert_no_package_changes
     [[ $(cat -- "$SELINUX_CONFIG") == "$original" ]]
 }
 
+function test_setup_explicit_permissive_plan_is_read_only { #@test
+    local original
+    original=$(cat -- "$SELINUX_CONFIG")
+    SETUP_TEST_ROOT_USER=false
+    SETUP_TEST_NEEDS_JQ=true
+    run_setup --host-profile amazon-linux/2023 --plan --allow-selinux-permissive
+    [[ $status -eq 0 && $stderr == *'warning: SELinux Permissive'* ]]
+    jq -e -s 'length == 1 and (.[0] |
+        .operation == "plan" and .status == "planned" and
+        .selinux.runtime_mode == "Permissive" and .selinux.configured_mode == "permissive" and
+        .selinux.permissive_allowed == true and .selinux.permissive_used == true and
+        .selinux.configuration_change_required == false and
+        .selinux.configuration_changed == false and .selinux.reboot_required == false and
+        .warnings == ["selinux-permissive-allowed"])' <<< "$output"
+    assert_no_package_changes
+    [[ $(cat -- "$SELINUX_CONFIG") == "$original" ]]
+}
+
+function test_setup_explicit_permissive_installs_packages_and_preserves_selinux { #@test
+    local configured original config_identity attempt rpm_inventory mutation_calls
+    local mutation_pattern='^(dnf|dnf5|signed-zip|restorecon)( |$)'
+    SETUP_TEST_NEEDS_JQ=true
+    for configured in permissive enforcing; do
+        printf 'SELINUX=%s\nSELINUXTYPE=targeted\n' "$configured" > "$SELINUX_CONFIG"
+        original=$(cat -- "$SELINUX_CONFIG")
+        config_identity=$(stat -c '%i:%a:%u:%g:%s:%y:%z' -- "$SELINUX_CONFIG")
+        for attempt in first repeat; do
+            run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+            [[ $status -eq 0 && $stderr == *'warning: SELinux Permissive'* ]]
+            jq -e -s --arg configured "$configured" 'length == 1 and (.[0] |
+                .operation == "apply" and .status == "ready" and
+                .aws_cli.verified_source == "native-rpm-verified" and
+                .selinux.runtime_mode == "Permissive" and .selinux.configured_mode == $configured and
+                .selinux.permissive_allowed == true and .selinux.permissive_used == true and
+                .selinux.configuration_change_required == false and .selinux.configuration_changed == false and
+                .selinux.reboot_required == false and .warnings == ["selinux-permissive-allowed"])' <<< "$output"
+            [[ $(cat -- "$SELINUX_CONFIG") == "$original" ]]
+            [[ $(stat -c '%i:%a:%u:%g:%s:%y:%z' -- "$SELINUX_CONFIG") == "$config_identity" ]]
+            if [[ $attempt == first ]]; then
+                rpm_inventory=$(cat -- "$SETUP_TEST_ROOT/installed-packages")
+                mutation_calls=$(grep -E -- "$mutation_pattern" "$MOCK_LOG")
+            else
+                [[ $(cat -- "$SETUP_TEST_ROOT/installed-packages") == "$rpm_inventory" ]]
+                [[ $(grep -E -- "$mutation_pattern" "$MOCK_LOG") == "$mutation_calls" ]]
+            fi
+        done
+    done
+    grep -qx 'dnf -y install -- jq' "$MOCK_LOG"
+    grep -qxF 'qemu-kvm' "$SETUP_TEST_ROOT/installed-packages"
+    grep -qxF 'awscli-2' "$SETUP_TEST_ROOT/installed-packages"
+    assert_no_mock_calls '^restorecon '
+}
+
+function test_setup_permissive_option_keeps_enforcing_host_enforcing { #@test
+    SETUP_TEST_MODE=Enforcing
+    sed -i 's/SELINUX=permissive/SELINUX=enforcing/' "$SELINUX_CONFIG"
+    local config_identity
+    config_identity=$(stat -c '%i:%a:%s' -- "$SELINUX_CONFIG")
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -eq 0 && $stderr != *'warning: SELinux Permissive'* ]]
+    jq -e '.status == "ready" and
+        .selinux.runtime_mode == "Enforcing" and .selinux.configured_mode == "enforcing" and
+        .selinux.permissive_allowed == true and .selinux.permissive_used == false and
+        .selinux.configuration_changed == false and .selinux.reboot_required == false and
+        .warnings == []' <<< "$output"
+    grep -qxF 'SELINUX=enforcing' "$SELINUX_CONFIG"
+    [[ $(stat -c '%i:%a:%s' -- "$SELINUX_CONFIG") == "$config_identity" ]]
+    assert_no_mock_calls '^restorecon '
+}
+
+function test_setup_permissive_option_refuses_inactive_or_overridden_selinux { #@test
+    SETUP_TEST_MODE=Disabled
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -ne 0 && $stderr == *'SELinux is not active'* ]]
+    SETUP_TEST_MODE=Permissive
+    for SETUP_TEST_CMDLINE in 'ro console=ttyS0 enforcing=0' 'selinux=0'; do
+        run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+        [[ $status -ne 0 && $stderr == *'SELinux is overridden by kernel boot arguments'* ]]
+    done
+    SETUP_TEST_CMDLINE=''
+    sed -i 's/SELINUX=permissive/SELINUX=disabled/' "$SELINUX_CONFIG"
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -ne 0 && $stderr == *'SELINUX=disabled'* ]]
+    assert_no_package_changes
+    grep -qxF 'SELINUX=disabled' "$SELINUX_CONFIG"
+}
+
 function test_setup_profile_validation_agrees_with_and_without_jq { #@test
-    local profile os version jq_plan name filter original
+    local profile os version jq_plan name filter original expected_error
     local fixture=$SETUP_TEST_ROOT/staged-project
     local shipped=$SETUP_TEST_PROJECT/profiles/amazon-linux-2023/host.json
     local invalid=$fixture/profiles/amazon-linux-2023/host.json
@@ -226,6 +315,15 @@ PROFILES
                 printf 'Expected rejection of %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
                 return 1
             fi
+            if [[ $name == *-trailing-lf ]]; then
+                expected_error='Invalid build-host profile:'
+                if [[ $SETUP_TEST_NEEDS_JQ == true ]]; then expected_error='Invalid host setup profile'; fi
+                if [[ $stderr != *"$expected_error"* ]]; then
+                    printf 'Expected profile parser to reject %s (jq needs installation: %s): %s\n' \
+                        "$name" "$SETUP_TEST_NEEDS_JQ" "$stderr" >&2
+                    return 1
+                fi
+            fi
             if ! assert_no_package_changes; then
                 printf 'Host setup acted on invalid %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
                 return 1
@@ -239,13 +337,16 @@ unsafe-package-manager|.package_manager="rpm"
 malformed-version|.os.version_major=["2023"]
 missing-packages|.packages=[]
 unsafe-package|.packages[0]="--setopt=x"
+package-trailing-lf|.packages[0]+="\n"
 unsafe-optional-package|.optional_packages=["bad\nname"]
+os-id-trailing-lf|.os.id+="\n"
 malformed-paths|.paths=1
 relative-qemu-path|.paths.qemu_system=["relative"]
 control-in-ovmf-path|.paths.ovmf_code[0]+="\n"
 unpaired-ovmf|.paths.ovmf_vars=[]
 incompatible-selinux-policy|.selinux.required_mode="permissive"
 missing-native-package|del(.aws_cli.package)
+aws-cli-package-trailing-lf|.aws_cli.package+="\n"
 empty-aws-alternate|.aws_cli.alternate={}
 boolean-aws-alternate|.aws_cli.alternate=false
 multiple-json-values|., .
@@ -260,6 +361,8 @@ function test_setup_refuses_invalid_invocations_without_side_effects { #@test
     [[ $status -ne 0 && -n $stderr ]]
     run_setup --host-profile amazon-linux/2023 --plan --apply
     [[ $status -ne 0 && -n $stderr ]]
+    run_setup --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --allow-selinux-permissive
+    [[ $status -ne 0 && $stderr == *'Pass --allow-selinux-permissive once.'* ]]
     SETUP_TEST_ROOT_USER=false
     run_setup --host-profile amazon-linux/2023 --apply
     [[ $status -ne 0 && -n $stderr ]]
@@ -358,7 +461,11 @@ function test_setup_uses_signed_zip_only_if_catalog_lacks_native_package { #@tes
     [[ $(grep -cxF 'awscli2' "$SETUP_TEST_ROOT/installed-packages" || :) == 0 ]]
     grep -qxF 'qemu-kvm' "$SETUP_TEST_ROOT/installed-packages"
     jq -e '.profile_id == "rhel/10" and .status == "ready" and
-        .aws_cli.verified_source == "official-zip-verified"' <<< "$output"
+        .aws_cli.verified_source == "official-zip-verified" and
+        .selinux.runtime_mode == "Enforcing" and .selinux.configured_mode == "enforcing" and
+        .selinux.permissive_allowed == false and .selinux.permissive_used == false and
+        .selinux.configuration_changed == false and .selinux.reboot_required == false and
+        .warnings == []' <<< "$output"
 }
 
 function test_setup_hard_fails_catalog_or_native_verification_failure { #@test
