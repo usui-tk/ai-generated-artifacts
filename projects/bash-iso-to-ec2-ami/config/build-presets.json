@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "presets": {
+    "al2023-ol10": {
+      "host_profile": "amazon-linux/2023",
+      "profile": "oracle-linux/10",
+      "template": "oracle-linux-10-build.example.json",
+      "mode": "Permissive",
+      "parent_required": false
+    },
+    "ol10-azure4": {
+      "host_profile": "oracle-linux/10",
+      "profile": "azure-linux/4.0",
+      "template": "azure-linux-4-build.example.json",
+      "mode": "Enforcing",
+      "parent_required": true
+    }
+  }
+}

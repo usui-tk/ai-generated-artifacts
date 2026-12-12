@@ -15,7 +15,11 @@
       "subnet_id": "subnet-REPLACE",
       "security_group_id": "sg-REPLACE",
       "instance_type": "m8i.large",
-      "key_name": "REPLACE_WITH_EC2_KEY_PAIR"
+      "key_name": "REPLACE_WITH_EC2_KEY_PAIR",
+      "launch_count": 2,
+      "ssm": {
+        "instance_profile_arn": "arn:aws:iam::REPLACE_WITH_12_DIGITS:instance-profile/REPLACE_WITH_SSM_INSTANCE_PROFILE"
+      }
     }
   }
 }

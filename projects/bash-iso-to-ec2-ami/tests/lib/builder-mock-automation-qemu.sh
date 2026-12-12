@@ -21,6 +21,14 @@ if [[ $* == '-netdev help' ]]; then
     exit 0
 fi
 
+if [[ $* == '-device help' ]]; then
+    printf '%s\n' 'name "nvme", bus PCI'
+    exit 0
+fi
+if [[ " $* " == *' -qmp stdio '* ]]; then
+    exec "${0%/*}/probe-peer" "$@"
+fi
+
 jq -cn '$ARGS.positional' --args -- qemu-system-x86_64 "$@" >> "$MOCK_TEST_DIR/calls.jsonl"
 serial='' dmi='' media='' seed='' disk='' accelerator='' display='' monitor='' nic='' netdev=''
 while (($#)); do
@@ -60,7 +68,7 @@ printf 'Mock VM initial console line\r\n' > "$serial"
 
 if [[ -n $media ]]; then
     [[ -s $media && -s $seed ]] || fail 'missing original installation media or nonbootable seed'
-    if [[ $profile == oracle-linux/10 || $profile == photon-os/5.0 ]]; then
+    if [[ $profile == oracle-linux/10 || $profile == photon-os/5.0 || ${MOCK_REPO_BUILD:-false} == true ]]; then
         installer_tree=$MOCK_TEST_DIR/fixture-observed-seed
         mkdir -- "$installer_tree"
         "$MOCK_AUTOMATION_XORRISO" -abort_on FAILURE -osirrox on -indev "$seed" \
@@ -125,6 +133,16 @@ elif [[ $dmi == type=1,serial=isoami-validation-* ]]; then
         repos='["isoami-ol10-baseos","isoami-ol10-appstream","isoami-ol10-uekr8"]'
         cli_provider=rpm
         cli_version=2.40.0
+        provider=kbuild
+        if [[ $profile == azure-linux/4.0 ]]; then
+            release=6.18.64-1.1.azl4.x86_64
+            cli_version=2.33.0
+            repos='["isoami-azurelinux-base"]'
+            provider=dkms
+            proof=$(jq -c --arg release "$release" '
+                .root_on_nvme=true | .nitro_preflight.kernel_release=$release
+            ' <<< "$proof")
+        fi
         if [[ $profile == photon-os/5.0 ]]; then
             release=6.1.10-11.ph5
             repos='["photon-release","photon-updates"]'
@@ -137,9 +155,9 @@ elif [[ $dmi == type=1,serial=isoami-validation-* ]]; then
         fi
         proof=$(jq -c --arg source "$MOCK_ENA_SHA" --argjson oci "$oci_summary" \
             --arg release "$release" --argjson repos "$repos" \
-            --arg cli_provider "$cli_provider" --arg cli_version "$cli_version" '
-          .kernel_release=$release | .ena_provider="kbuild" | .ena_kernel=null
-          | .ena_abi={schema:1,build_method:"kbuild",source_sha256:$source,kernel_release:.kernel_release,
+            --arg cli_provider "$cli_provider" --arg cli_version "$cli_version" --arg provider "$provider" '
+          .kernel_release=$release | .ena_provider=$provider | .ena_kernel=null
+          | .ena_abi={schema:1,build_method:$provider,source_sha256:$source,kernel_release:.kernel_release,
                       module_sha256:("a"*64),initramfs_module_sha256:("a"*64),matched_symbol_crcs:4}
           | .serial_console_ready=true
           | .repository_install={schema:1,kernel_release:.kernel_release,

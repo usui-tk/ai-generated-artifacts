@@ -187,7 +187,7 @@ has_nvme() {
 # not by itself establish which physical disk backs the running guest.
 has_nvme_root() {
     local root_device ancestry
-    root_device=$(findmnt -n -o MAJ:MIN --target / 2>/dev/null) || return 1
+    root_device=$(findmnt -nr -o MAJ:MIN --target / 2>/dev/null) || return 1
     [[ $root_device =~ ^[0-9]+:[0-9]+$ && -b /dev/block/$root_device ]] || return 1
     ancestry=$(lsblk --inverse --noheadings --raw --output TYPE,KNAME -- "/dev/block/$root_device") || return 1
     awk '

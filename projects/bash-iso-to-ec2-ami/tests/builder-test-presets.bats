@@ -1,0 +1,233 @@
+#!/usr/bin/env bats
+# Purpose: Exercise the parameter-only build presets and the pinned media acquisition path.
+# Prerequisites: Bash 4.4+, Bats-core 1.14.0, jq and GNU coreutils.
+# Usage examples: bats tests/builder-test-presets.bats
+# Known limitations: No EC2 calls, package installations or live downloads.
+# AI generation info: OpenAI Codex, 2026-12-12.
+
+# shellcheck source=lib/harness-lib-mock.sh
+source "$BATS_TEST_DIRNAME/lib/harness-lib-mock.sh"
+
+setup() {
+    bats_require_minimum_version 1.14.0
+    status=255 output='' stderr=''
+    PROJECT=$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)
+    ROOT=$BATS_TEST_TMPDIR
+    WORK="$ROOT/work space"
+    COMMON=(--work-root "$WORK" --run-id test-run --account-id 123456789012
+        --region ap-northeast-1 --bucket private-iso-fixture)
+    FIRST=(--preset al2023-ol10 --allow-selinux-permissive)
+    SECOND=(--preset ol10-azure4 --parent-run-id oracle-test --parent-ami-id ami-0123456789abcdef0)
+    SMOKE=(--smoke-subnet-id subnet-111 --smoke-security-group-id sg-222 --smoke-instance-type m8i.large
+        --smoke-instance-profile-arn arn:aws:iam::123456789012:instance-profile/ssm-test)
+    mock_setup "$ROOT"
+    mock_cmd aws 'exit 99'
+    mock_cmd curl 'exit 99'
+    mock_cmd qemu-system-x86_64 'exit 99'
+}
+
+teardown() {
+    [[ ! -s $MOCK_LOG ]]
+}
+
+# Exercise the parser independently of the current OS, installed RPMs or availability of KVM.
+preset() {
+    # The child shell evaluates the script and positional arguments.
+    # shellcheck disable=SC2016
+    run --separate-stderr bash -euo pipefail -c '
+        umask 077
+        TOOL_ROOT=$1; shift
+        source "$TOOL_ROOT/lib/build-presets.sh"
+        die() { printf "%s\n" "$*" >&2; exit 1; }
+        log() { printf "%s\n" "$*" >&2; }
+        single_json() { jq -se "length==1" "$1" >/dev/null; }
+        sha256_file() { sha256sum < "$1" | cut -d " " -f1; }
+        build_preset_config "$@"
+        printf "%s\n" "$CONFIG_ARG" "$APPLY" "$FETCH_ISO" "$WITH_SMOKE"
+    ' test-preset "$PROJECT" "${COMMON[@]}" "$@"
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_first_records_opt_in_and_exact_uefi_profile { #@test
+    preset "${FIRST[@]}" --apply
+    [[ $status == 0 && $output == "$WORK/test-run.json"$'\ntrue\ntrue\nfalse' ]]
+    [[ $(stat -c %a -- "$WORK/test-run.json") == 600 ]]
+    jq -e --arg root "$WORK" '
+        .host_profile=="amazon-linux/2023" and .profile=="oracle-linux/10"
+        and .allow_selinux_permissive==true and .qemu.firmware=="uefi"
+        and .ec2_host=={preset:"al2023-ol10",mode:"Permissive",parent_ami_id:null,parent_run_id:null}
+        and .work_root==($root+"/runs") and .run_id=="test-run"
+        and .iso.path==($root+"/media/OracleLinux-R10-U3-x86_64-dvd.iso")
+        and .aws.bucket=="private-iso-fixture" and .aws.role_name=="vmimport"
+        and .aws.account_id=="123456789012" and .aws.region=="ap-northeast-1"
+        and .aws.image.record_component_versions==true and (.aws|has("smoke")|not)
+    ' "$WORK/test-run.json"
+    run --separate-stderr bash "$PROJECT/build-iso-to-ec2-ami.sh" status --config "$WORK/test-run.json"
+    [[ $status == 0 ]]
+    jq -e --arg path "$WORK/runs/test-run" '.run_dir==$path and .aws==null' <<< "$output"
+    [[ ! -e $WORK/runs && ! -e $WORK/media ]]
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_second_binds_parent_and_smoke_parameters { #@test
+    preset --apply "${SECOND[@]}" --prefix test/path --role-name lab-import --kms-key-id alias/private \
+        --smoke "${SMOKE[@]}" --smoke-key-name lab-key --smoke-allowed-agent-version 99.0.0.1
+    [[ $status == 0 && $output == "$WORK/test-run.json"$'\ntrue\ntrue\ntrue' ]]
+    jq -e --arg root "$WORK" '
+        .host_profile=="oracle-linux/10" and .profile=="azure-linux/4.0"
+        and .allow_selinux_permissive==false and .qemu.firmware=="uefi"
+        and .ec2_host=={preset:"ol10-azure4",mode:"Enforcing",
+                        parent_ami_id:"ami-0123456789abcdef0",parent_run_id:"oracle-test"}
+        and .iso.path==($root+"/media/AzureLinux-4-x86_64.iso")
+        and .aws.prefix=="test/path" and .aws.role_name=="lab-import" and .aws.kms_key_id=="alias/private"
+        and .aws.smoke=={subnet_id:"subnet-111",security_group_id:"sg-222",instance_type:"m8i.large",
+            key_name:"lab-key",launch_count:2,ssm:{allowed_updated_agent_version:"99.0.0.1",
+              instance_profile_arn:"arn:aws:iam::123456789012:instance-profile/ssm-test"}}
+    ' "$WORK/test-run.json"
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_rejects_incomplete_ambiguous_or_wrong_stage_options { #@test
+    preset "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'requires --apply'* ]]
+    preset --apply --preset al2023-ol10
+    [[ $status != 0 && $stderr == *'requires --allow-selinux-permissive'* ]]
+    preset --apply --preset ol10-azure4 --parent-ami-id ami-abc
+    [[ $status != 0 && $stderr == *'--parent-run-id'* ]]
+    preset --apply "${SECOND[@]}" --allow-selinux-permissive
+    [[ $status != 0 && $stderr == *'requires Enforcing'* ]]
+    preset --apply --preset ol10-azure4 --parent-ami-id ami-abc --parent-run-id test-run
+    [[ $status != 0 && $stderr == *'distinct'* ]]
+    preset --apply "${FIRST[@]}" --parent-ami-id ami-abc
+    [[ $status != 0 && $stderr == *'takes no'* ]]
+    preset --apply "${FIRST[@]}" --region eu-west-1
+    [[ $status != 0 && $stderr == *'once'* ]]
+    preset --apply "${FIRST[@]}" --config ignored
+    [[ $status != 0 && $stderr == *'--config'* ]]
+    preset --apply "${FIRST[@]}" --build-only
+    [[ $status != 0 && $stderr == *'--build-only'* ]]
+    preset --apply --preset missing
+    [[ $status != 0 && $stderr == *'Unknown'* ]]
+    [[ ! -e $WORK ]]
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_rejects_invalid_aws_and_smoke_inputs_before_writes { #@test
+    preset --apply "${SECOND[@]}" "${SMOKE[@]}"
+    [[ $status != 0 && $stderr == *'requires --smoke'* ]]
+    preset --apply "${SECOND[@]}" --smoke
+    [[ $status != 0 && $stderr == *'--smoke-subnet-id'* ]]
+    preset --apply "${SECOND[@]}" --smoke "${SMOKE[@]}" --smoke-launch-count 3
+    [[ $status != 0 ]]
+    local version
+    for version in 1.0.0.0 999.1.0 99.0.1.02; do
+        preset --apply "${SECOND[@]}" --smoke "${SMOKE[@]}" --smoke-allowed-agent-version "$version"
+        [[ $status != 0 && $stderr == *'newer four-part version'* ]]
+    done
+    SMOKE[7]=arn:aws:iam::999999999999:instance-profile/foreign
+    preset --apply "${SECOND[@]}" --smoke "${SMOKE[@]}"
+    [[ $status != 0 && $stderr == *'foreign'* ]]
+    COMMON[9]=bad..bucket
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'AWS parameters'* && ! -e $WORK ]]
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_retries_identical_settings_and_rejects_changed_config { #@test
+    preset --apply "${SECOND[@]}" --smoke "${SMOKE[@]}" --smoke-launch-count 1
+    [[ $status == 0 ]]
+    local config="$WORK/test-run.json" inode
+    inode=$(stat -c %i -- "$config")
+    jq -e '.aws.smoke.launch_count==1 and (.aws.smoke|has("key_name")|not)' "$config"
+    preset --apply "${SECOND[@]}" --smoke "${SMOKE[@]}" --smoke-launch-count 1
+    [[ $status == 0 && $(stat -c %i -- "$config") == "$inode" ]]
+    preset --apply "${SECOND[@]}"
+    [[ $status != 0 && $stderr == *'differs'* ]]
+    jq -e '.aws.smoke.launch_count==1' "$config"
+    [[ $(stat -c %i -- "$config") == "$inode" ]]
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_refuses_unsafe_destinations_and_traversal { #@test
+    mkdir "$WORK"
+    ln -s -- "$ROOT/foreign" "$WORK/test-run.json"
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && -L $WORK/test-run.json && ! -e $ROOT/foreign ]]
+    COMMON[3]=../escape
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'Invalid --run-id'* && ! -e $ROOT/escape.json ]]
+    COMMON[3]=clean
+    ln -s -- "$ROOT/foreign" "$WORK/media"
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && ! -e $WORK/clean.json && ! -e $ROOT/foreign ]]
+    COMMON[1]=relative
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'absolute'* ]]
+}
+
+prepare_preset_media() {
+    mkdir -p -- "$WORK/tools" "$WORK/runs" "$WORK/media"
+    cp -- "$PROJECT/tools/fetch-iso.sh" "$WORK/tools/"
+    mkdir -p -- "$WORK/profiles/photon-os-5.0"
+    printf 'small synthetic alternate medium\n' > "$WORK/media/full.iso"
+    jq --arg sha "$(sha256sum < "$WORK/media/full.iso" | cut -d ' ' -f1)" \
+        --arg alt "$(sha512sum < "$WORK/media/full.iso" | cut -d ' ' -f1)" \
+        --argjson size "$(stat -c %s -- "$WORK/media/full.iso")" '
+        .media.alternates.full |= (.sha256=$sha | .sha512=$alt | .verification.size_bytes=$size)
+    ' "$PROJECT/profiles/photon-os-5.0/guest.json" > "$WORK/profiles/photon-os-5.0/guest.json"
+    jq -n '{iso:{path:"media/full.iso"}}' > "$WORK/input.json"
+}
+
+fetch_preset_media() {
+    # The child shell evaluates the script and positional arguments.
+    # shellcheck disable=SC2016
+    run --separate-stderr bash -euo pipefail -c '
+        TOOL_ROOT=$1 RUN_DIR=$1/runs CONFIG=$1/input.json CONFIG_DIR=$1
+        PROFILE_ID=photon-os/5.0 PROFILE=$1/profiles/photon-os-5.0/guest.json
+        ISO=$(realpath -m -- "$1/media/full.iso")
+        ISO_SHA=$(jq -er .media.alternates.full.sha256 "$PROFILE")
+        ISO_SHA512=$(jq -er .media.alternates.full.sha512 "$PROFILE")
+        die() { printf "%s\n" "$*" >&2; exit 1; }
+        state_write() { cat > "$1"; }
+        source "$2/lib/build-presets.sh"
+        build_fetch_iso
+    ' test-fetch "$WORK" "$PROJECT"
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_fetch_selects_pinned_alternate_and_preserves_receipt { #@test
+    prepare_preset_media
+    fetch_preset_media
+    [[ $status == 0 && -z $output ]]
+    local receipt="$WORK/runs/media-evidence.json"
+    jq -e --arg path "$WORK/media/full.iso" '
+        .path==$path and .profile_id=="photon-os/5.0" and .media_variant=="full"
+        and .status=="existing-verified" and .verification_method=="publisher-checksum-pin"
+    ' "$receipt"
+    jq '.status="downloaded"' "$receipt" > "$receipt.next"
+    mv -- "$receipt.next" "$receipt"
+    fetch_preset_media
+    [[ $status == 0 && -z $output ]]
+    jq -e '.status=="downloaded"' "$receipt"
+    printf 'tampered\n' >> "$WORK/media/full.iso"
+    fetch_preset_media
+    [[ $status != 0 && $stderr == *'ISO acquisition failed'* ]]
+    jq -e '.status=="downloaded"' "$receipt"
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_fetch_rejects_redirected_paths_or_wrong_receipt { #@test
+    prepare_preset_media
+    mv -- "$WORK/media/full.iso" "$WORK/other.iso"
+    ln -s -- "$WORK/other.iso" "$WORK/media/full.iso"
+    fetch_preset_media
+    [[ $status != 0 && $stderr == *'symbolic link'* ]]
+    rm -- "$WORK/media/full.iso"
+    mv -- "$WORK/other.iso" "$WORK/media/full.iso"
+    cat > "$WORK/tools/fetch-iso.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+echo '{"schema_version":1,"profile_id":"unrelated/1","status":"downloaded"}'
+SCRIPT
+    fetch_preset_media
+    [[ $status != 0 && $stderr == *'receipt does not match'* && ! -e $WORK/runs/media-evidence.json ]]
+}

@@ -14,6 +14,35 @@
       ],
       "tier": "regression"
     },
+    "aws-test-ec2-host.bats": {
+      "cases": [
+        "test_ec2_child_requires_distinct_snapshot_and_ami_before_acceptance",
+        "test_ec2_first_builder_records_origin_without_requiring_host_uefi",
+        "test_ec2_host_refuses_mismatched_selinux_and_kernel_overrides",
+        "test_ec2_host_requires_exact_instance_identity_and_active_nested_mode",
+        "test_ec2_missing_or_mismatched_companion_cannot_bypass_nested_check",
+        "test_ec2_no_imdsv1_fallback_or_token_injection",
+        "test_ec2_old_cli_uses_verified_companion_only_for_missing_cpu_field",
+        "test_ec2_parent_blocks_incorrect_boot_devices_and_services",
+        "test_ec2_parent_records_unreadable_grub_default_as_unverified",
+        "test_ec2_parent_rejects_invalid_ami_metadata_or_run_tags",
+        "test_ec2_parent_requires_compatible_running_os_and_kernel",
+        "test_ec2_parent_requires_observed_empty_launch_permissions",
+        "test_ec2_preflight_requires_nvme_device_and_successful_kvm_start",
+        "test_ec2_publish_rechecks_origin_without_repeating_kvm",
+        "test_ec2_read_only_check_discovers_region_and_returns_only_verified_fields",
+        "test_ec2_read_only_check_refuses_bad_identity_before_contacting_aws",
+        "test_ec2_read_only_check_requires_live_owner_and_nested_state",
+        "test_ec2_read_only_check_sanitizes_errors_and_matches_sts_account",
+        "test_ec2_read_only_check_uses_only_verified_companion_for_old_rpm",
+        "test_ec2_read_only_timeout_profile_does_not_change_regular_aws_calls",
+        "test_ec2_retry_rejects_host_or_snapshot_replacement",
+        "test_ec2_root_device_number_is_unpadded_in_all_three_probes",
+        "test_ec2_second_builder_verifies_guest_profile_and_observed_instance",
+        "test_ec2_wrong_account_region_or_parent_rejected_before_api_calls"
+      ],
+      "tier": "regression"
+    },
     "aws-test-guest-tools.bats": {
       "cases": [
         "test_guest_aws_blocks_fallback_on_failed_native_install",
@@ -68,10 +97,16 @@
         "test_duplicate_instance_blocks_second_slot",
         "test_foreign_profile_is_refused_before_launch",
         "test_guest_metadata_id_must_match_the_launched_instance",
+        "test_legacy_probe_state_cannot_be_promoted_or_resent",
         "test_managed_node_and_command_eventual_consistency",
         "test_online_and_guest_agent_versions_must_agree",
         "test_response_with_wrong_nonce_cannot_release",
+        "test_running_instance_must_report_the_expected_boot_mode",
+        "test_smoke_preflight_needs_no_disk_or_aws_and_rejects_missing_ssm",
+        "test_smoke_rejects_profile_guest_identity_mismatch_before_launch",
+        "test_ssm_posix_probe_reads_quoted_os_and_real_cli_output_format",
         "test_ssm_prepared_guest_cannot_skip_cloud_checks",
+        "test_ssm_v2_checks_live_os_release_cloud_init_and_cli",
         "test_two_distinct_launches_and_resume_without_resending",
         "test_unapproved_newer_agent_blocks_before_run_command",
         "test_unexpected_attached_profile_blocks_run_command",
@@ -90,11 +125,13 @@
     },
     "builder-test-automation.bats": {
       "cases": [
+        "test_build_only_fetches_pinned_media_without_aws_and_preserves_its_receipt",
         "test_build_refuses_to_overwrite_a_preexisting_disk",
         "test_build_registers_private_ami_from_one_invocation",
         "test_build_rejects_duplicate_guest_proof",
         "test_build_rejects_missing_guest_proof",
         "test_build_rejects_profile_without_automation",
+        "test_build_rejects_unspecified_ssm_before_install_or_cloud_writes",
         "test_build_requires_explicit_apply",
         "test_build_resume_does_not_reinstall_or_register_again",
         "test_build_retries_aws_import_without_reinstalling",
@@ -110,6 +147,19 @@
         "test_azure_repository_refuses_ambiguous_or_failed_resolution",
         "test_azure_repository_rejects_missing_oci_candidate_before_install",
         "test_azure_repository_resolves_exact_running_kernel_and_devel"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-chain.bats": {
+      "cases": [
+        "test_chain_build_blocks_wrong_host_lineage_before_download_or_publish",
+        "test_chain_build_never_grants_parent_permissive_opt_in_to_second_host",
+        "test_chain_build_publishes_both_images_from_preset_switches_and_rechecks_sharing",
+        "test_chain_build_smoke_verifies_two_guest_probes_and_reports_both_instances",
+        "test_chain_host_check_assesses_both_builders_before_media_and_distinguishes_support",
+        "test_chain_host_check_rejects_wrong_aws_identity_even_when_local_kvm_passes",
+        "test_chain_kvm_disabled_stops_host_check_and_build_before_media",
+        "test_chain_static_host_check_stays_offline_and_nested_checks_fail_closed"
       ],
       "tier": "regression"
     },
@@ -176,15 +226,56 @@
         "test_setup_explicit_permissive_installs_packages_and_preserves_selinux",
         "test_setup_explicit_permissive_plan_is_read_only",
         "test_setup_hard_fails_catalog_or_native_verification_failure",
+        "test_setup_kvm_user_delegates_as_each_builder_with_its_selinux_policy",
+        "test_setup_kvm_user_is_opt_in_and_waits_for_reboot",
+        "test_setup_kvm_user_plan_is_read_only_without_jq",
+        "test_setup_kvm_user_rejects_failed_inconsistent_or_unreadable_checks",
+        "test_setup_kvm_user_rejects_invalid_or_duplicate_before_changes",
+        "test_setup_nested_model_keeps_native_rpm_and_installs_side_by_side",
+        "test_setup_nested_model_opt_in_and_read_only_plan",
+        "test_setup_nested_model_rejects_bad_probe_and_upgrade_failure",
+        "test_setup_nested_model_requires_support_from_signed_zip",
+        "test_setup_nested_model_upgrades_only_cli_and_reuses_capable_rpm",
         "test_setup_permissive_option_keeps_enforcing_host_enforcing",
         "test_setup_permissive_option_refuses_inactive_or_overridden_selinux",
         "test_setup_plan_read_only",
+        "test_setup_privileged_grub_check_rejects_wrong_default_before_packages_and_rechecks_after",
         "test_setup_profile_validation_agrees_with_and_without_jq",
         "test_setup_refuses_disabled_or_forced_permissive_host",
         "test_setup_refuses_invalid_invocations_without_side_effects",
         "test_setup_rejects_wrong_host_before_bootstrapping",
         "test_setup_selects_dnf5_for_al2027",
         "test_setup_uses_signed_zip_only_if_catalog_lacks_native_package"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-kvm-probe.bats": {
+      "cases": [
+        "test_kvm_probe_accepts_paused_initial_state_and_async_events",
+        "test_kvm_probe_blocks_present_but_disabled_kvm",
+        "test_kvm_probe_ignores_prior_reads_and_other_disk_activity",
+        "test_kvm_probe_observes_real_delta_on_disposable_nvme",
+        "test_kvm_probe_reaps_hung_emulator_and_removes_scratch_data",
+        "test_kvm_probe_rejects_malformed_greeting",
+        "test_kvm_probe_rejects_paused_guest_after_continue",
+        "test_kvm_probe_rejects_qmp_error",
+        "test_kvm_probe_rejects_shutdown_before_quit",
+        "test_kvm_probe_rejects_wrong_reply_id",
+        "test_kvm_probe_reports_early_emulator_exit",
+        "test_kvm_probe_requires_two_distinct_cpu_indices"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-kvm-setup.bats": {
+      "cases": [
+        "test_kvm_setup_delegates_host_check_in_clean_environment",
+        "test_kvm_setup_loads_module_and_grants_only_kvm_once",
+        "test_kvm_setup_never_grants_other_groups_or_bypasses_denial",
+        "test_kvm_setup_preserves_existing_device_access",
+        "test_kvm_setup_refuses_missing_or_ambiguous_cpu_flags",
+        "test_kvm_setup_rejects_invalid_user_before_mutation",
+        "test_kvm_setup_reports_failed_grant_and_rechecks_access",
+        "test_kvm_setup_waits_for_udev_and_rejects_invalid_devices"
       ],
       "tier": "regression"
     },
@@ -269,6 +360,19 @@
         "test_photon_publisher_sha512_is_required_even_when_sha256_matches",
         "test_photon_stop_before_export_when_ena_did_not_load",
         "test_photon_stop_before_export_when_oci_inventory_evidence_differs"
+      ],
+      "tier": "regression"
+    },
+    "builder-test-presets.bats": {
+      "cases": [
+        "test_preset_fetch_rejects_redirected_paths_or_wrong_receipt",
+        "test_preset_fetch_selects_pinned_alternate_and_preserves_receipt",
+        "test_preset_first_records_opt_in_and_exact_uefi_profile",
+        "test_preset_refuses_unsafe_destinations_and_traversal",
+        "test_preset_rejects_incomplete_ambiguous_or_wrong_stage_options",
+        "test_preset_rejects_invalid_aws_and_smoke_inputs_before_writes",
+        "test_preset_retries_identical_settings_and_rejects_changed_config",
+        "test_preset_second_binds_parent_and_smoke_parameters"
       ],
       "tier": "regression"
     },

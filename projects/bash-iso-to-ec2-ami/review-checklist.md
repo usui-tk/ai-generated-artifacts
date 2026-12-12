@@ -40,15 +40,23 @@ Run from the repository root in a disposable clean worktree. Set `base` to the e
 | HOST-01 | Compare each target host's OS ID, version, architecture, package manager, required RPMs, and AWS CLI v2 source with its profile. Verify the read-only `--plan`, `--apply` privilege checks, failure exit status, and effects of reapplying setup. |
 | HOST-02 | Use SELinux Enforcing for formal acceptance. For AL2023, check the standard transition from Permissive to Enforcing. For RHEL 10 family hosts, use the profile for the actual distribution. For an authorized Permissive diagnostic, check the explicit opt-in, warning, preserved config and runtime mode, default readiness refusal, and rejection when SELinux is disabled or overridden by boot parameters. |
 | HOST-03 | Run `host-check` as the build user and verify usable nested KVM, firmware, the selected network backend, and SELinux. Inspect `selinux.permissive_used` in preflight and the cumulative `selinux.permissive_used_in_run` in each run's `host-evidence.json`. |
+| HOST-04 | For `--kvm-user` verify a plan with no mutations, a non-root local identity, module and device validation, an append-only group change only when needed, fresh login, reapplication after reboot and failure of incomplete receipts. |
+| HOST-05 | During [live host qualification](TESTING.md#nested-kvm-host-qualification) compare setup and session UIDs, EC2 ownership and CPU settings, actual QMP acceleration, vCPU count and post-resume NVMe read delta. Keep vendor policy and observed execution separate. Require fresh build-time proof. |
 | BUILD-01 | Verify vendor media, applicable signatures and digests, the selected profile, and inputs such as Kickstart. Check the UEFI default and document when an explicit BIOS path applies. Exercise `plan` and the profile-driven entry point through the CLI. |
 | BUILD-02 | Verify installation, preparation, and a fresh boot with no optical media attached. Match serial evidence to each phase's challenge and verify rejection of failures and missing or duplicate records. Check fresh UEFI variables, NVMe root, and the unchanged base disk hash. |
 | BUILD-03 | Verify the matching kernel and development RPMs, source-built ENA, corresponding initramfs, cloud-init, AWS CLI v2, SSM Agent, and applicable guest SELinux and relabeling. Match the Oracle Linux 10.3 Kbuild and Azure Linux 4.0 DKMS results to their running kernels. |
 | BUILD-04 | Verify that `--build-only` stops at validated VMDK export and can run without the host AWS CLI, AWS credentials, or publication API calls. Check format and structure, comparison against the source disk, `image.vmdk.sha256`, and `artifact.json`. |
 | AWS-01 | For changes to publication or smoke, check the explicit `--apply`, authorized account and Region, verified artifact, private AMI, VM Import state transitions, and error handling. Verify that timeouts and retries avoid duplicate uploads or registrations. |
 | AWS-02 | Run live publication and smoke only within the authorized AWS scope. Record AMI ID and visibility, EC2 status, Nitro NVMe and ENA, applicable SSM managed-node and Run Command evidence, and resource teardown. |
+| CHAIN-01 | Verify the public CLI through both presets with no operator-written JSON, fetch commands or external validation scripts. Test host/mode, actual EC2 identity and missing permissions, wrong parent and run, changed settings on retry, and no media or publication on rejected origin. |
+| CHAIN-02 | For live two-stage UAT, bind the second host to the first result and verify KVM, current UEFI, UEK, Enforcing, private AMI evidence and the disposition of optional SSM smoke. Verify the saved default with `--verify-default-kernel` during setup. Distinguish failure of the privileged check from an unavailable non-root reread. |
 | VM-01 | Identify whether each check used command doubles, actual QEMU/TCG, nested KVM, or live AWS APIs. If ChatGPT Work is used for QEMU, record the executable and version, accelerator, input digests, completed phase, and exit status. |
 
 ### Post-commit live acceptance
+
+For the private two-stage trial use [the preset procedure](TESTING.md#two-stage-user-acceptance). The first host alone may use the explicit AL2023 Permissive exception. The second must boot from the first AMI. Preserve both results and record outstanding live checks separately.
+
+### Separate Enforcing host qualification
 
 Record the exact commit SHA and project tree. For AL2023, also record the build-host AMI ID and name, initial SELinux mode, jq and Python versions, and the separate results of `rpm -q coreutils` and `rpm -q coreutils-single`. Plan and apply the standard setup, reboot when requested, confirm Enforcing, and reapply to verify idempotence. When qualifying a RHEL 10 family host, use its actual profile ID and retain equivalent evidence. [Host setup procedure](TESTING.md#build-host-setup-and-selinux-policy)
 
@@ -150,12 +158,16 @@ Run the document checks from the full repository root. The reconstructed doc-set
 | HOST-01 | | | |
 | HOST-02 | | | |
 | HOST-03 | | | |
+| HOST-04 | | | |
+| HOST-05 | | | |
 | BUILD-01 | | | |
 | BUILD-02 | | | |
 | BUILD-03 | | | |
 | BUILD-04 | | | |
 | AWS-01 | | | |
 | AWS-02 | | | |
+| CHAIN-01 | | | |
+| CHAIN-02 | | | |
 | VM-01 | | | |
 | TEST-01 | | | |
 | TEST-02 | | | |

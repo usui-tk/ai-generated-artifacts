@@ -19,6 +19,8 @@
     "util-linux",
     "qemu-kvm",
     "qemu-img",
+    "passt",
+    "passt-selinux",
     "edk2-ovmf",
     "xorriso",
     "libselinux-utils",
@@ -44,7 +46,7 @@
       "strategy": "aws-official-zip",
       "documentation": "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
     },
-    "catalog_reference": "2.33.0-1.el10_2"
+    "catalog_reference": "2.40.0-1.el10_3"
   },
   "paths": {
     "qemu_system": [

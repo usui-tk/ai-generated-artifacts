@@ -18,6 +18,34 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-12
+
+### Added
+
+- Prepare KVM for a named local build user with `--kvm-user`. Check the module, device access, effective identity and EC2 settings at setup time. Repeat the test from the active session with `host-check --verify-nested-kvm`.
+- Add bounded QMP and CLI tests for firmware I/O, disabled acceleration, stale replies, missing permissions, role and host mismatches, post-reboot qualification and cleanup.
+
+### Changed
+
+- Both EC2 build presets repeat the KVM-only UEFI/NVMe execution check before ISO acquisition. Keep the Oracle vendor warning separate from observed technical readiness.
+
+## [0.17.0] - 2026-12-12
+
+### Added
+
+- Add `presets` and `build --preset` for the private AL2023 to Oracle Linux 10.3 to Azure Linux 4.0 chain. Generate a reusable configuration and run the existing verified media, install, export and publication pipeline.
+- Bind the second builder to its parent AMI and run ID. Verify actual boot mode, host identity, SELinux, nested KVM and empty AMI launch permissions. Save per-operation results and host evidence.
+- Add `--fetch-iso` to configuration-based builds, opt-in `--smoke` with SSM and `--require-nested-cli` and `--verify-default-kernel` for host setup. Add CLI, recovery, host-origin and SSM regression cases.
+
+### Changed
+
+- Check the running guest OS, cloud-init, CLI version and actual EC2 boot mode with the V2 probe. Existing V1 state remains readable and requires a new run for V2 qualification.
+- Include the required SSM profile in the smoke example and provision passt with SELinux policy for Oracle builders. Report publication and smoke results as JSON.
+
+### Fixed
+
+- Use raw device numbers for NVMe root checks in guest evidence, host validation and the SSM probe. Reject reuse of the parent snapshot or AMI in a child build.
+
 ## [0.16.0] - 2026-12-12
 
 ### Added

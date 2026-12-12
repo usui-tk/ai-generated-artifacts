@@ -55,6 +55,51 @@ Set aside a working directory outside the checkout for install media, signed RPM
 
 Use an x86_64 host with nested KVM. Host readiness requires SELinux Enforcing by default. Unattended builds boot the verified ISO and access official repositories and signed input downloads during installation and preparation. Photon runs offline during Kickstart and accesses its official repositories during guest preparation. Standard Amazon Linux 2023 and 2027 preview QEMU uses `passt`. The host setup tool installs the prerequisites for the selected profile. For repository access, `host-check` tests whether the local QEMU and passt commands support the necessary backend. Guest DNS and repository reachability are exercised during the build. For AMI publication, set up credentials, a private S3 bucket, and a VM Import role. [VM Import](config/vm-import-prerequisites.yaml) / [Caller IAM, KMS, and cleanup](config/aws-caller-policies.md)
 
+### Chained EC2 builds with command options
+
+Use one `build` invocation on each prepared EC2 host. `./build-iso-to-ec2-ami.sh presets` lists the [host and guest pairs](config/build-presets.json). No JSON editing or separate ISO download is needed. Run from the same committed project revision on both hosts. Replace the sample account, Region, bucket and parent AMI ID. Use a private work root outside the checkout owned by the build user. Publication incurs charges. Both roles need [EC2 read permissions in addition to publication](config/aws-caller-policies.md).
+
+**1. Amazon Linux 2023 → Oracle Linux 10.3.** Use the local account that will run the build. Run these commands one at a time. Plan makes no changes. Apply checks EC2 and boots a disposable VM as the named user. If `nested_kvm.provisioning.relogin_required` is true, start a new login before the third command.
+
+```bash
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive --kvm-user ec2-user
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023 --allow-selinux-permissive --verify-nested-kvm
+```
+
+Require `status: ready` with `nested_kvm.assessment.passed: true` from apply, then `ready: true` and `nested_kvm.passed: true` from the user session. A warning about the explicitly allowed Permissive mode is expected on this first host. The exception is for this private trial only. See [host verification and failure handling](TESTING.md#nested-kvm-host-qualification).
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset al2023-ol10 \
+  --work-root /data/iso-ami --run-id ol10-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --allow-selinux-permissive --apply
+```
+
+Require exit 0, `success: true`, `ami_available: true` and `launch_permissions_verified: true`. Keep the returned `ami_id` and `run_id`. Launch a **new** builder from that exact image in the same account and Region with UEFI, Nested Virtualization, IMDSv2 required, a builder instance profile, and room for the next build. The source disk is 16 GiB. Check actual free space after root growth or mount a separate data volume. Connect as `cloud-user`. Host provisioning is a separate administrative operation. A smoke instance is not a builder.
+
+**2. That Oracle Linux host → Azure Linux 4.0.** Wait for initialization to finish and keep SELinux Enforcing. Use the same check sequence and log in again if group membership changed.
+
+```bash
+./tools/setup-build-host.sh --host-profile oracle-linux/10 --plan --kvm-user cloud-user --verify-default-kernel
+sudo ./tools/setup-build-host.sh --host-profile oracle-linux/10 --apply --kvm-user cloud-user --verify-default-kernel
+./build-iso-to-ec2-ami.sh host-check --host-profile oracle-linux/10 --verify-nested-kvm
+```
+
+Require the same positive KVM results plus `default_kernel_verified: true` on apply. Oracle excludes nested KVM from support. Its vendor warning remains visible even if the live test passes. A failed or missing test stops this trial. The build rechecks the actual parent before acquiring Azure media.
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset ol10-azure4 \
+  --work-root /data/iso-ami --run-id az4-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --parent-ami-id ami-REPLACE_FROM_STAGE_1 --parent-run-id ol10-uat-01 \
+  --apply
+```
+
+Require the same success fields and `ec2_host.parent_verified: true`. For a separate reading of saved state, run `./build-iso-to-ec2-ami.sh status --config /data/iso-ami/az4-uat-01.json`. `last_result` describes the recorded operation. Reuse identical arguments to recover a completed checkpoint. Keep both workspaces until you reconcile the [resource inventory](config/aws-caller-policies.md). For an optional live SSM test, add the smoke options in [TESTING.md](TESTING.md#two-stage-user-acceptance) **before the first build**. A plain build launches no smoke instances.
+
+### Builds using a configuration file
+
 Set `host_profile` to the actual host, assign a new `run_id`, and set `iso.path` to the downloaded file. Each example selects a guest with `profile`. Relative paths such as `iso.path` and `work_root` resolve from the configuration file. For AMI publication, replace the placeholders in `aws.account_id` and `aws.bucket`, and set `aws.region` and `aws.role_name` for the target account. Run the project commands below from the project directory.
 
 The automated profiles build ENA by default and provision SSM Agent, AWS CLI v2, and the `ttyS0` serial console. The guest CLI installer prefers an official OS RPM and uses the signed AWS ZIP only after a successful repository query finds no eligible v2 RPM. `fetch-iso.sh` tries an approved Metalink when available and falls back to the verified official URL. [Specification](SPEC.md#b8-automated-build)
@@ -107,7 +152,7 @@ run_dir="$HOME/iso-to-ec2-ami-work"
   ./build-iso-to-ec2-ami.sh build --config "$run_dir/azure-diagnostic.json" --apply --build-only
 ```
 
-The diagnostics end at verified VMDK export with no AWS publication. Start formal qualification on an Enforcing host with fresh run IDs and artifacts. Reserve `publish` and `smoke` for those runs.
+The diagnostics end at verified VMDK export with no AWS publication. Start formal qualification on an Enforcing host with fresh run IDs and artifacts. The private chain described above is a separate test exception.
 
 For formal host qualification on Amazon Linux 2023, use standard setup to configure Enforcing. Set `host_profile` to `amazon-linux/2023` and `allow_selinux_permissive` to `false` or omit it in the build JSON. After applying setup, run `sudo reboot` and reconnect when the report shows `selinux.reboot_required: true`. Run `host-check` as the build account after Enforcing is active. [Change to Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 
@@ -238,7 +283,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.16.0 passes the strict local and documentation gates. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.18.0 adds runtime qualification at host setup to the two-stage CLI. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 
@@ -254,6 +299,7 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 
 | Action | Effect |
 | --- | --- |
+| `presets`, `build --preset NAME --apply` | List presets or render a configuration, verify the host, acquire media and publish |
 | `build --config FILE --apply` | Run the selected unattended profile through private AMI registration |
 | `build --config FILE --apply --build-only` | Run the selected unattended profile through verified VMDK export |
 | `profiles`, `host-profiles`, `--version`, `--help` | Show catalogs, application version, or help |
@@ -280,9 +326,15 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 
 | Option | Scope |
 | --- | --- |
+| `--preset NAME` | Exclusive with `--config`. Supply `--work-root`, `--run-id`, `--account-id`, `--region` and `--bucket`. The second preset also requires `--parent-ami-id` and `--parent-run-id` |
+| `--fetch-iso`, `--smoke` | Fetch the configured ISO (automatic for presets), or add SSM verification after publication |
+| `--kvm-user NAME` | Prepare KVM and qualify EC2 and actual firmware I/O as this user on setup apply. Includes `--require-nested-cli` |
+| `--verify-nested-kvm` | Add live verification as the current non-root user to `host-check` |
+| `--require-nested-cli` | Host setup checks CLI support for EC2 NestedVirtualization |
+| `--verify-default-kernel` | On setup apply, check the saved GRUB default against the running kernel before and after provisioning |
 | `--config FILE` | Run commands. Relative JSON paths resolve from that file's directory |
 | `--host-profile ID` | Host setup, `host-plan`, and `host-check`, e.g. `amazon-linux/2023` |
-| `--allow-selinux-permissive` | Host setup (`--plan` and `--apply`), `host-plan`, and `host-check`. For build operations, set `allow_selinux_permissive` in the top-level JSON |
+| `--allow-selinux-permissive` | Host setup (`--plan` and `--apply`), `host-plan`, and `host-check`. Also required by `al2023-ol10`. For a file-based build, set `allow_selinux_permissive` in the top-level JSON |
 | `--aws-cli-fixtures DIR` | Host setup with `--apply`. Supply the pinned AWS CLI archive and detached signature when the signed installer is needed |
 | `--resume` | `install`, resume its existing target |
 | `--fresh`, `--nvme` | `boot`, isolated media-free verification and optional NVMe control |

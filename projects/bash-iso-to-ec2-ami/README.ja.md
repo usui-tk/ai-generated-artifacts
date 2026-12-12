@@ -55,6 +55,51 @@ Nested KVM が利用できるホストで、OS インストールメディアか
 
 x86_64 のビルドホストに Nested KVM を用意します。ホスト検査は既定で SELinux Enforcing を必須とします。無人ビルドは検証済み ISO で起動し、インストールとゲスト準備の間に公式リポジトリと署名済み資材の配布先へ接続します。Photon の Kickstart は NIC なしで実行し、ゲスト準備中に公式リポジトリへ接続します。Amazon Linux 2023／2027 プレビューの標準 QEMU は `passt` を使います。セットアップツールがプロファイルで指定された前提パッケージを導入します。`host-check` では QEMU と passt が公式リポジトリへの接続に必要な方式を提供するかを確認します。ゲストの名前解決とリポジトリへの接続は、実際のビルドで確認します。AMI 登録用の資格情報、非公開 S3 バケット、VM Import ロールは対象アカウントで用意します。[VM Import](config/vm-import-prerequisites.yaml)・[実行者 IAM、KMS、後片付け](config/aws-caller-policies.md)
 
+### コマンドオプションで 2 段階の AMI を構築する
+
+ホストの準備後、各ホストで `build` を 1 回ずつ実行します。`./build-iso-to-ec2-ami.sh presets` で [ホストとゲストの組み合わせ](config/build-presets.json) を確認できます。JSON の編集や ISO の個別ダウンロードは不要です。両ホストで同じコミットを使い、プロジェクトディレクトリから実行します。アカウント、リージョン、バケット、親 AMI ID は実値に置き換えます。リポジトリ外にビルドユーザー所有の専用作業領域を用意してください。登録には費用がかかります。両ホストのロールには [登録用と EC2 参照用の権限](config/aws-caller-policies.md) が必要です。
+
+**1. Amazon Linux 2023 → Oracle Linux 10.3**　ビルドに使うローカルユーザーを指定し、1 行ずつ実行します。計画では変更しません。適用時に、指定ユーザーの権限で EC2 の設定確認と一時 VM の起動試験を実施します。`nested_kvm.provisioning.relogin_required` が `true` なら、3 行目の前に再ログインします。
+
+```bash
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive --kvm-user ec2-user
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023 --allow-selinux-permissive --verify-nested-kvm
+```
+
+適用結果は `status: ready` と `nested_kvm.assessment.passed: true`、一般ユーザーの確認結果は `ready: true` と `nested_kvm.passed: true` を必須とします。第 1 ホストのみ、明示的に許可した Permissive の警告を伴う非公開試験です。Enforcing の正式受入とは別に記録します。[ホスト試験と失敗時の対処](TESTING.md#nested-kvm-host-qualification)
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset al2023-ol10 \
+  --work-root /data/iso-ami --run-id ol10-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --allow-selinux-permissive --apply
+```
+
+終了値 0、`success: true`、`ami_available: true`、`launch_permissions_verified: true` を確認し、`ami_id` と `run_id` を控えます。その AMI から同一アカウント・リージョンに **新しいビルドホスト** を起動します。UEFI、Nested Virtualization、IMDSv2 必須、ビルド用インスタンスプロファイル、十分なディスクを指定します。元のディスクは 16 GiB です。ルート拡張後の空き容量を確認するか、専用データ領域を用意し、`cloud-user` で接続してください。ホストの起動は管理者の作業です。smoke 用インスタンスは流用しません。
+
+**2. 上記の Oracle Linux ホスト → Azure Linux 4.0**　初回起動処理が完了したら、Enforcing のまま次を順に実行します。グループ変更後は 3 行目の前に再ログインしてください。
+
+```bash
+./tools/setup-build-host.sh --host-profile oracle-linux/10 --plan --kvm-user cloud-user --verify-default-kernel
+sudo ./tools/setup-build-host.sh --host-profile oracle-linux/10 --apply --kvm-user cloud-user --verify-default-kernel
+./build-iso-to-ec2-ami.sh host-check --host-profile oracle-linux/10 --verify-nested-kvm
+```
+
+第 1 試験と同じ KVM 合格条件に加え、適用結果の `default_kernel_verified: true` を確認します。Oracle のサポート対象外を示す警告は動作合格時も残ります。動作試験が失敗または未実施の場合はここで停止します。ビルド開始時に親 AMI と実行 ID を照合し、Azure の ISO を取得します。
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset ol10-azure4 \
+  --work-root /data/iso-ami --run-id az4-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --parent-ami-id ami-REPLACE_FROM_STAGE_1 --parent-run-id ol10-uat-01 \
+  --apply
+```
+
+第 1 試験と同じ成功項目に加え `ec2_host.parent_verified: true` を確認します。保存結果を再表示するには `./build-iso-to-ec2-ami.sh status --config /data/iso-ami/az4-uat-01.json` を実行します。`last_result` は記録した操作の結果です。検証済みの中間状態から再試行するときは同じ引数を使い、[リソース照合](config/aws-caller-policies.md) が済むまで両ホストの作業領域を保持してください。SSM 実機確認も行う場合は [TESTING.md](TESTING.md#two-stage-user-acceptance) の smoke オプションを **初回ビルド時に** 追加します。通常のビルドでは検証用 EC2 は起動しません。
+
+### 設定ファイルを使うビルド
+
 `host_profile` は実際のホストに合わせ、新しい `run_id` を割り当て、`iso.path` に取得した ISO を指定します。各設定例の `profile` がゲスト OS を選択します。`iso.path` や `work_root` の相対パスは、設定ファイルの場所を基準に解決します。AMI を登録する場合は `aws.account_id` と `aws.bucket` の仮値を置き換え、対象アカウントに合わせて `aws.region` と `aws.role_name` を設定します。以下のプロジェクトコマンドは、プロジェクトディレクトリから実行します。
 
 無人ビルドで ENA を既定でビルドし、SSM Agent、AWS CLI v2、`ttyS0` のシリアルコンソールを設定します。ゲストの AWS CLI v2 は公式 OS リポジトリの RPM を優先します。照会に成功し、利用可能な v2 RPM がない場合に限り AWS の署名付き ZIP を使います。`fetch-iso.sh` は利用可能な承認済み Metalink を優先し、利用できない場合は検証済みの公式 URL を使います。[仕様](SPEC.md#b8-automated-build)
@@ -107,7 +152,7 @@ run_dir="$HOME/iso-to-ec2-ami-work"
   ./build-iso-to-ec2-ami.sh build --config "$run_dir/azure-diagnostic.json" --apply --build-only
 ```
 
-診断は検証済み VMDK の出力で終了し、AWS への公開処理は行いません。正式な受入は Enforcing のホストで、新しい run ID を使ってビルドから実施します。`publish` と `smoke` は正式な受入で実行します。
+診断は検証済み VMDK の出力で終了し、AWS への公開処理は行いません。正式な受入は Enforcing のホストで、新しい run ID を使ってビルドから実施します。上記の 2 段階の非公開試験は別枠で扱います。
 
 Amazon Linux 2023 で正式なホスト受入を行う場合は、通常のセットアップで Enforcing を設定します。ビルド設定では `host_profile` に `amazon-linux/2023` を指定し、`allow_selinux_permissive` は `false` を指定するか省略します。適用後に `selinux.reboot_required: true` が表示されたら、`sudo reboot` を実行して再接続します。Enforcing が有効になったら、ビルドを実行するユーザーで `host-check` を実行します。[Enforcing への変更](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 
@@ -238,7 +283,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.16.0 は厳格ローカルゲートと文書ゲートに合格しています。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.18.0 は、2 段階の CLI にホスト構築時の実動作試験を追加した候補版です。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 
@@ -254,6 +299,7 @@ ChatGPT Work の Linux 実行環境で QEMU を利用できる場合、ChatGPT �
 
 | アクション | 動作 |
 | --- | --- |
+| `presets`, `build --preset NAME --apply` | 選択肢を表示、または設定作成・ホスト照合・ISO 取得から非公開 AMI 登録まで実行 |
 | `build --config FILE --apply` | 設定で選んだ無人ビルドを実行し、非公開 AMI として登録 |
 | `build --config FILE --apply --build-only` | 選択した無人ビルドを検証済み VMDK の出力まで実行 |
 | `profiles`、`host-profiles`、`--version`、`--help` | プロファイル一覧、バージョン、ヘルプを表示 |
@@ -280,9 +326,15 @@ ChatGPT Work の Linux 実行環境で QEMU を利用できる場合、ChatGPT �
 
 | オプション | 適用範囲 |
 | --- | --- |
+| `--preset NAME` | `--config` と排他。`--work-root`、`--run-id`、`--account-id`、`--region`、`--bucket` を指定。第 2 試験は `--parent-ami-id` と `--parent-run-id` が必須 |
+| `--fetch-iso`、`--smoke` | 設定ファイル方式で ISO を自動取得。プリセットは常に自動取得。`--smoke` は登録後に SSM 検査を追加 |
+| `--kvm-user NAME` | ホスト適用時に KVM を準備し、指定ユーザーで実動作と EC2 の状態を検証。`--require-nested-cli` を含む |
+| `--verify-nested-kvm` | `host-check` で現在の一般ユーザーによる実動作試験を追加 |
+| `--require-nested-cli` | ホストセットアップで EC2 の NestedVirtualization に対応する CLI を確認 |
+| `--verify-default-kernel` | ホスト設定適用の前後に、GRUB の既定カーネルと実行中のカーネルを管理者権限で照合 |
 | `--config FILE` | ビルド操作。設定内の相対パスは設定ファイルの場所が基準 |
 | `--host-profile ID` | ホストセットアップ、`host-plan`、`host-check` で使用。例は `amazon-linux/2023` |
-| `--allow-selinux-permissive` | ホストセットアップ（`--plan`、`--apply`）、`host-plan`、`host-check` で使用。ビルド操作では JSON のトップレベルで `allow_selinux_permissive` を指定 |
+| `--allow-selinux-permissive` | ホストセットアップ（`--plan`、`--apply`）、`host-plan`、`host-check` で使用。`al2023-ol10` でも必須です。設定ファイル方式では JSON のトップレベルで `allow_selinux_permissive` を指定 |
 | `--aws-cli-fixtures DIR` | ホストセットアップの `--apply` で、署名付きインストーラーが必要な場合に固定版の AWS CLI ZIP と分離署名を指定 |
 | `--resume` | `install` で既存のインストール先を再開 |
 | `--fresh`、`--nvme` | `boot` でメディアなしの起動を検証し、必要に応じて NVMe コントローラーを使用 |

@@ -8,19 +8,24 @@
 
 # Sourced by aws.sh with the build-run lock already held.
 
-aws_smoke_config() {
+# The build path calls this after aws_config_read --preflight. No disk, sealed
+# guest evidence, or EC2 resources are required at that point.
+aws_smoke_preflight() {
     jq -e '
         .aws.smoke | type == "object"
+        and ((keys - ["subnet_id","security_group_id","instance_type","key_name","launch_count","ssm"]) | length == 0)
         and (.subnet_id | type == "string" and test("^subnet-[0-9a-f]+$"))
         and (.security_group_id | type == "string" and test("^sg-[0-9a-f]+$"))
         and (.instance_type | type == "string" and test("^[a-z][a-z0-9-]*[.][a-z0-9]+$"))
-        and ((.key_name // "") | type == "string" and test("^[A-Za-z0-9._-]{0,255}$"))
+        and (.key_name == null or (.key_name | type == "string" and test("^[A-Za-z0-9._-]{0,255}$")
+             and (startswith("REPLACE") | not)))
         and (.launch_count == null or .launch_count == 1 or .launch_count == 2)
         and (.ssm == null or (.ssm | type == "object" and ((keys - ["allowed_updated_agent_version","instance_profile_arn"]) | length == 0)
              and (.allowed_updated_agent_version == null or (.allowed_updated_agent_version | type == "string"
                   and test("^(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){3}$")))
              and (.instance_profile_arn | type == "string"
-                and length <= 2048 and test("^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:instance-profile/[A-Za-z0-9+=,.@_/-]+$"))))
+                and length <= 2048 and test("^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:instance-profile/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$")
+                and (contains("/REPLACE") | not))))
     ' "$CONFIG" > /dev/null || die "Configure a valid AWS smoke subnet, security group, instance type and optional SSM profile."
     AWS_SMOKE_SUBNET=$(jq -r '.aws.smoke.subnet_id' "$CONFIG")
     AWS_SMOKE_SECURITY_GROUP=$(jq -r '.aws.smoke.security_group_id' "$CONFIG")
@@ -32,7 +37,8 @@ aws_smoke_config() {
     AWS_SMOKE_ALLOWED_UPDATE=$(jq -r '.aws.smoke.ssm.allowed_updated_agent_version // ""' "$CONFIG")
     if [[ -z $AWS_SMOKE_PROFILE ]]; then
         [[ -z ${GUEST_SSM_DIR:-} && ${REPOSITORY_UPDATES:-false} != true ]] || die "A guest prepared with SSM requires aws.smoke.ssm.instance_profile_arn."
-        return
+        [[ ${1:-} == --standalone ]] || die "An automated smoke run requires aws.smoke.ssm.instance_profile_arn."
+        return 0
     fi
 
     local partition=aws
@@ -47,10 +53,24 @@ aws_smoke_config() {
             ($update | parts) > ($pin | parts)
         ' >/dev/null || die "The approved updated SSM Agent version must be newer than the sealed version."
     fi
-    AWS_SMOKE_KERNEL=$(jq -er --arg version "$AWS_SMOKE_VERSION" '
+}
+
+aws_smoke_config() {
+    local facts
+    aws_smoke_preflight --standalone
+    [[ -n $AWS_SMOKE_PROFILE ]] || return 0
+    facts=$(jq -er --arg version "$AWS_SMOKE_VERSION" --slurpfile profile "$PROFILE" '
+        $profile[0].guest as $guest |
         select(.ssm_service.enabled == true and .ssm_service.active == true and .ssm_service.installed_version == $version)
-        | .kernel_release | select(type == "string" and test("^[A-Za-z0-9._+-]{1,128}$"))
-    ' "${GUEST_EVIDENCE:-$RUN_DIR/guest-evidence.json}") || die "SSM smoke requires accepted guest evidence for the pinned version and kernel."
+        | select(.kernel_release | type == "string" and test("^[A-Za-z0-9._+-]{1,128}$"))
+        | select([.os_id,.os_version] | all(type == "string" and test("^[A-Za-z0-9._-]+$")))
+        | select(($guest.identity_id == null or .os_id == $guest.identity_id)
+            and ($guest.identity_version == null or .os_version == $guest.identity_version))
+        | select(.cloud_init_ready == true and (.aws_cli_version | type == "string" and test("^2[.][0-9]+[.][0-9]+$")))
+        | [.kernel_release,.os_id,.os_version,.aws_cli_version] | @tsv
+    ' "${GUEST_EVIDENCE:-$RUN_DIR/guest-evidence.json}") ||
+        die "SSM smoke requires accepted guest evidence for the pinned agent, OS, kernel, cloud-init and AWS CLI v2."
+    IFS=$'\t' read -r AWS_SMOKE_KERNEL AWS_SMOKE_OS AWS_SMOKE_OS_VERSION AWS_SMOKE_CLI_VERSION <<< "$facts"
 }
 
 aws_smoke_slot_set() {
@@ -122,9 +142,10 @@ aws_smoke_wait() {
             health=$(jq -er --arg instance "$AWS_SMOKE_ID" --arg image "$AWS_AMI_ID" \
                 --arg owner "$AWS_RUN_ACCOUNT" --arg run "$RUN_ID" --arg subnet "$AWS_SMOKE_SUBNET" \
                 --arg slot "$AWS_SMOKE_SLOT" --arg profile "$AWS_SMOKE_PROFILE" --arg sg "$AWS_SMOKE_SECURITY_GROUP" \
-                --arg instance_type "$AWS_SMOKE_TYPE" '
+                --arg instance_type "$AWS_SMOKE_TYPE" --arg boot "$AWS_DISK_BOOT" '
                 [.Reservations[] | select(.OwnerId == $owner) | .Instances[] |
                 select(.InstanceId == $instance and .ImageId == $image and .SubnetId == $subnet
+                   and (.State.Name != "running" or .CurrentInstanceBootMode == $boot)
                    and .MetadataOptions.HttpTokens == "required" and (.PublicIpAddress == null)
                    and any(.Tags[]?; .Key == "BuildRunId" and .Value == $run)
                    and ($profile == "" or (.IamInstanceProfile.Arn == $profile and .InstanceType == $instance_type
@@ -151,6 +172,7 @@ aws_smoke_wait() {
                     else
                         log "Console output is unavailable."
                     fi
+                    aws_smoke_slot_set current_boot_mode "$AWS_DISK_BOOT"
                     if [[ $(aws_smoke_slot_read status) != guest-probe-ok ]]; then
                         aws_smoke_slot_set status control-plane-ok-guest-unverified
                     fi
@@ -194,7 +216,26 @@ aws_smoke_probe_parameters() {
     local script
     script=$(cat <<'PROBE'
 set -eu
-export LC_ALL=C
+export LC_ALL=C PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+cloud-init status --wait >/dev/null
+cloud=$(cloud-init status)
+[ "$cloud" = "status: done" ]
+release=/etc/os-release
+[ -r "$release" ] || release=/usr/lib/os-release
+os_value() {
+    awk -F= -v key="$1" '
+      $1==key && NF==2 {
+        value=$2
+        if (value ~ /^".*"$/ || value ~ /^\047.*\047$/) value=substr(value,2,length(value)-2)
+        count++
+      }
+      END { if (count!=1 || value !~ /^[A-Za-z0-9._-]+$/) exit 1; print value }
+    ' "$release"
+}
+os_id=$(os_value ID)
+os_version=$(os_value VERSION_ID)
+cli=$(AWS_EC2_METADATA_DISABLED=true AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null aws --version 2>&1)
+case "$cli" in aws-cli/2.*) cli=${cli%% *}; cli=${cli#aws-cli/} ;; *) exit 1 ;; esac
 unit=amazon-ssm-agent.service
 [ "$(systemctl is-enabled "$unit")" = enabled ]
 [ "$(systemctl is-active "$unit")" = active ]
@@ -202,7 +243,8 @@ agent=$(/usr/bin/amazon-ssm-agent -version)
 case "$agent" in 'SSM Agent version: '*) agent=${agent#SSM Agent version: } ;; *) exit 1 ;; esac
 boot=legacy-bios
 [ ! -d /sys/firmware/efi ] || boot=uefi
-root_id=$(findmnt -n -o MAJ:MIN --target /)
+root_id=$(findmnt -nr -o MAJ:MIN --target /)
+printf '%s\n' "$root_id" | grep -Eq '^[0-9]+:[0-9]+$'
 root_disks=$(lsblk -nrso KNAME,TYPE "/dev/block/$root_id")
 printf '%s\n' "$root_disks" | awk '$2=="disk" {found=1; if ($1 !~ /^nvme[0-9]+n[0-9]+$/) bad=1} END {exit !(found && !bad)}'
 ethernet=$(ip -o route get 169.254.169.254)
@@ -218,7 +260,8 @@ instance=$(printf 'header = "X-aws-ec2-metadata-token: %s"\n' "$metadata_token" 
         --config - http://169.254.169.254/latest/meta-data/instance-id)
 unset metadata_token
 boot_id=$(cat /proc/sys/kernel/random/boot_id)
-printf 'ISOAMI_PROBE_V1 %s %s %s %s %s %s %s\n' "$probe_nonce" "$boot" "$driver" "$(uname -r)" "$agent" "$boot_id" "$instance"
+printf 'ISOAMI_PROBE_V2 %s %s %s %s %s %s %s %s %s %s done\n' \
+    "$probe_nonce" "$boot" "$driver" "$(uname -r)" "$agent" "$boot_id" "$instance" "$os_id" "$os_version" "$cli"
 PROBE
 )
     jq -nc --arg script "probe_nonce=$1"$'\n'"$script" '{commands:[$script],executionTimeout:["120"]}'
@@ -241,7 +284,10 @@ aws_smoke_submit_probe() {
             parameters=$(aws_smoke_probe_parameters "$AWS_SMOKE_NONCE")
             # SendCommand has no idempotency token. Persist its intent before
             # sending, disable SDK retries, and reconcile an ambiguous response.
-            aws_smoke_slot_set ssm_intent "$AWS_SMOKE_COMMENT"
+            # shellcheck disable=SC2016
+            aws_json_set --arg slot "$AWS_SMOKE_SLOT" --arg intent "$AWS_SMOKE_COMMENT" '
+                .smoke_runs[$slot] += {ssm_intent:$intent, probe_version:2}
+            '
             response=$(AWS_RETRY_MODE=standard AWS_MAX_ATTEMPTS=1 AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true \
                 command "${HOST_AWS_CLI:-aws}" --region "$AWS_RUN_REGION" --output json --no-cli-pager \
                 --cli-connect-timeout 15 --cli-read-timeout 90 ssm send-command \
@@ -260,6 +306,7 @@ aws_smoke_submit_probe() {
 
 aws_smoke_wait_probe() {
     local started=$SECONDS response result stdout magic nonce boot driver kernel version boot_id instance extra
+    local os_id os_version cli_version cloud_status
     while true; do
         if response=$(aws_api ssm get-command-invocation --instance-id "$AWS_SMOKE_ID" --command-id "$AWS_SMOKE_COMMAND" 2>&1); then
             result=$(jq -er --arg id "$AWS_SMOKE_ID" --arg command "$AWS_SMOKE_COMMAND" --arg marker "$AWS_SMOKE_COMMENT" '
@@ -281,21 +328,27 @@ aws_smoke_wait_probe() {
     stdout=$(jq -er 'select(.ResponseCode == 0) | .StandardOutputContent | select(type == "string")' <<< "$response") ||
         die "SSM probe did not return a successful invocation."
     [[ $stdout != *$'\n'* ]] || die "SSM probe returned an unexpected number of output records."
-    read -r magic nonce boot driver kernel version boot_id instance extra <<< "$stdout"
-    [[ $magic == ISOAMI_PROBE_V1 && $nonce == "$AWS_SMOKE_NONCE" && $boot == "$AWS_DISK_BOOT"
+    read -r magic nonce boot driver kernel version boot_id instance os_id os_version cli_version cloud_status extra <<< "$stdout"
+    [[ $magic == ISOAMI_PROBE_V2 && $nonce == "$AWS_SMOKE_NONCE" && $boot == "$AWS_DISK_BOOT"
+        && $os_id == "$AWS_SMOKE_OS" && $os_version == "$AWS_SMOKE_OS_VERSION"
+        && $cli_version == "$AWS_SMOKE_CLI_VERSION" && $cloud_status == "done"
         && $kernel == "$AWS_SMOKE_KERNEL" && $version == "$AWS_SMOKE_ONLINE_VERSION"
         && -z $extra && $instance == "$AWS_SMOKE_ID"
         && $boot_id =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
-        && ( $AWS_DISK_ENA == false || $driver == ena ) ]] || die "SSM probe did not verify the expected guest, boot mode, OS kernel, version or ENA driver."
+        && ( $AWS_DISK_ENA == false || $driver == ena ) ]] || die "SSM probe did not verify the expected guest, boot mode, OS, kernel, cloud-init, CLI, agent or ENA driver."
     jq -e --arg boot "$boot_id" --arg slot "$AWS_SMOKE_SLOT" '
         all((.smoke_runs // {}) | to_entries[] | select(.key != $slot); .value.boot_id != $boot)
     ' "$AWS_STATE" >/dev/null || die "Independent smoke instances returned the same guest boot ID."
     # aws_json_set passes this jq filter and its arguments verbatim.
     # shellcheck disable=SC2016
     aws_json_set --arg slot "$AWS_SMOKE_SLOT" --arg boot "$boot_id" \
+        --arg os "$os_id" --arg release "$os_version" --arg cli "$cli_version" \
+        --arg mode "$boot" --arg nic "$driver" --arg kernel "$kernel" \
         --arg sealed "$AWS_SMOKE_VERSION" --arg observed "$version" '
         .smoke_runs[$slot] += {
             boot_id:$boot, status:"guest-probe-ok",
+            guest:{os_id:$os,os_version:$release,aws_cli_version:$cli,cloud_init:"done",
+                   boot_mode:$mode,network_driver:$nic,kernel_release:$kernel,root_on_nvme:true},
             ssm_agent:{sealed_version:$sealed, observed_version:$observed,
                        update_observed:($sealed != $observed)}
         }
@@ -314,6 +367,23 @@ aws_smoke() {
     AWS_SNAPSHOT_ID=$(jq -er '.snapshot_id | select(test("^snap-[a-f0-9]+$"))' "$AWS_STATE") ||
         die "No verified snapshot ID in the saved AWS state."
     AWS_AMI_ID=$(jq -er '.ami_id | select(test("^ami-[a-f0-9]+$"))' "$AWS_STATE") || die "No verified AMI ID in the saved AWS state."
+    # Preserve old commands and evidence. Never infer a V2 pass from a V1
+    # success, nor submit a second command to recover an ambiguous V1 intent.
+    if [[ -n $AWS_SMOKE_PROFILE ]]; then
+        jq -e --arg os "$AWS_SMOKE_OS" --arg release "$AWS_SMOKE_OS_VERSION" --arg cli "$AWS_SMOKE_CLI_VERSION" \
+            --arg kernel "$AWS_SMOKE_KERNEL" --arg mode "$AWS_DISK_BOOT" '
+            all((.smoke_runs // {})[];
+                if .status == "guest-probe-ok" then
+                    .probe_version == 2 and .guest.os_id == $os and .guest.os_version == $release
+                    and .guest.aws_cli_version == $cli and .guest.cloud_init == "done"
+                    and .guest.boot_mode == $mode and .guest.kernel_release == $kernel
+                    and .guest.root_on_nvme == true
+                elif .ssm_intent != null or .ssm_command_id != null then .probe_version == 2
+                else true end)
+        ' "$AWS_STATE" >/dev/null ||
+            die "Legacy or inconsistent SSM probe evidence. Preserve this run, reconcile outstanding commands and use a new run ID for V2 verification."
+    fi
+    aws_json_set '.smoke_status = "checking"'
     aws_wait_image
     local slot
     for ((slot=1; slot<=AWS_SMOKE_COUNT; slot++)); do
@@ -324,7 +394,7 @@ aws_smoke() {
         aws_smoke_wait
         if [[ -n $AWS_SMOKE_PROFILE && $(aws_smoke_slot_read status) != guest-probe-ok ]]; then
             aws_smoke_wait_online
-            AWS_SMOKE_NONCE=$(printf '%s\n' "$RUN_ID" "$AWS_RUN_CONFIG_HASH" "$AWS_AMI_ID" "$AWS_SMOKE_ID" "$slot" | sha256sum)
+            AWS_SMOKE_NONCE=$(printf '%s\n' ISOAMI_PROBE_V2 "$RUN_ID" "$AWS_RUN_CONFIG_HASH" "$AWS_AMI_ID" "$AWS_SMOKE_ID" "$slot" | sha256sum)
             AWS_SMOKE_NONCE=${AWS_SMOKE_NONCE%% *}
             AWS_SMOKE_COMMENT="iso-ami-smoke-$AWS_SMOKE_NONCE"
             aws_smoke_submit_probe

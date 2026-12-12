@@ -245,6 +245,7 @@ function test_build_stops_on_failed_installer { #@test
     [[ ${#logs[@]} -eq 1 ]]
     grep -F 'Guest install did not complete' "${logs[0]}"
     jq -e '.phase == "installing"' "$RUN_DIR/automation-run.json"
+    jq -e '.success==false and .phase=="install" and .exit_code!=0' "$RUN_DIR/result.json"
     assert_no_automation_export
     builder_calls qemu-system-x86_64 | jq -e 'length == 1'
     local disk_hash
@@ -256,6 +257,37 @@ function test_build_stops_on_failed_installer { #@test
     [[ $(builder_digest "$RUN_DIR/install.qcow2") == "$disk_hash" ]]
     builder_calls qemu-system-x86_64 | jq -e 'length == 1'
     assert_no_automation_export
+}
+
+# bats test_tags=regression,builder,automation
+function test_build_rejects_unspecified_ssm_before_install_or_cloud_writes { #@test
+    automation_setup
+    run --separate-stderr builder_execute "${SANDBOX[@]}" bash "$CLI_PATH" build --config "$CONFIG" --smoke --apply
+    assert_automation_rejection
+    [[ $stderr == *instance_profile_arn* ]]
+    assert_no_automation_export
+    builder_calls qemu-system-x86_64 | jq -e 'length==0'
+    jq -e '.success==false and .phase=="preflight"' "$RUN_DIR/result.json"
+}
+
+# bats test_tags=regression,builder,automation
+function test_build_only_fetches_pinned_media_without_aws_and_preserves_its_receipt { #@test
+    automation_setup
+    # A synthetic receipt replaces HTTPS. The CLI still checks the bytes against the profile.
+    cat > "${CLI_PATH%/*}/tools/fetch-iso.sh" <<'FETCH'
+#!/usr/bin/env bash
+set -eu
+[[ $1 == --profile && $2 == azure-linux/4.0 && $3 == --output && -f $4 ]]
+digest=$(sha256sum < "$4")
+jq -nc --arg p "$4" --arg sha "${digest%% *}" \
+    '{schema_version:1,status:"existing-verified",path:$p,sha256:$sha,profile_id:"azure-linux/4.0"}'
+FETCH
+    run --separate-stderr builder_execute "${SANDBOX[@]}" bash "$CLI_PATH" build --config "$CONFIG" \
+        --build-only --fetch-iso --apply
+    [[ $status == 0 ]] || { printf '%s\n' "$stderr"; return 1; }
+    jq -se 'length==1 and .[0].profile_id=="azure-linux/4.0" and .[0].ami_id==null' <<< "$output"
+    jq -e '.status=="existing-verified"' "$RUN_DIR/media-evidence.json"
+    builder_calls aws | jq -e 'length==0'
 }
 
 # bats test_tags=regression,builder,automation

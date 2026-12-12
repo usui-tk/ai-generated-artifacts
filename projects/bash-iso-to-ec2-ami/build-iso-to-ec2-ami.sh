@@ -12,14 +12,29 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.16.0
+readonly TOOL_VERSION=0.18.0
 
 usage() {
     cat <<'USAGE'
 Usage: ./build-iso-to-ec2-ami.sh COMMAND --config FILE [OPTIONS]
+       ./build-iso-to-ec2-ami.sh build --preset NAME --apply --work-root DIR --run-id ID
+         --account-id ACCOUNT --region REGION --bucket BUCKET [PRESET OPTIONS]
+
+  presets                      List EC2 host-to-guest presets and their requirements
+  al2023-ol10                  Requires --allow-selinux-permissive on a Permissive AL2023 host
+  ol10-azure4                  Requires --parent-ami-id ID --parent-run-id ID on the Enforcing host
+  Presets fetch verified media, check the actual EC2 host, and publish a private AMI.
+  Optional: --role-name ROLE --prefix PREFIX --kms-key-id KEY
+  Optional --smoke requires --smoke-subnet-id ID --smoke-security-group-id ID
+    --smoke-instance-type TYPE --smoke-instance-profile-arn ARN
+    [--smoke-key-name KEY] [--smoke-launch-count 1|2] [--smoke-allowed-agent-version VERSION].
+  Smoke launches billable instances. No instances are automatically terminated.
+  Use status --config DIR/ID.json for the local record. Repeat the same build to retry.
 
   plan                         Verify inputs and report host capabilities
   build --apply                Install, verify, export and register a private AMI automatically
+    --fetch-iso                Acquire or verify the configured official ISO
+    --smoke                    Also launch and verify the configured SSM smoke guests
   build --apply --build-only   Install, verify and export a sealed VMDK without publishing AWS resources
   guest-kit                    Build a read-only ISO with guest preparation assets
   install [--resume]           Boot the original installer with a writable target
@@ -35,6 +50,7 @@ Usage: ./build-iso-to-ec2-ami.sh COMMAND --config FILE [OPTIONS]
   host-profiles                List build-host profiles
   host-plan --host-profile ID   Report RPMs and AWS CLI v2 installation sources
   host-check --host-profile ID  Check OS, SELinux Enforcing and full prerequisites
+    --verify-nested-kvm         As the build user, verify EC2 and run a disposable UEFI/NVMe KVM probe
     --allow-selinux-permissive  Accept enabled Permissive with a warning for host-plan or host-check
   --version                    Show the tool version
 
@@ -279,12 +295,15 @@ load_host_profile() {
 load_config() {
     [[ -n $CONFIG_ARG && -f $CONFIG_ARG ]] || die "--config must identify a readable JSON file"
     CONFIG=$(realpath -e -- "$CONFIG_ARG")
+    CONFIG_PATH=$CONFIG
     CONFIG_DIR=$(dirname -- "$CONFIG")
     if [[ $COMMAND == build ]]; then
         # The VM and AWS phases must read the same configuration bytes.
         BUILD_CONFIG_TMP=$(mktemp -d -- /tmp/iso-ami-build-config.XXXXXXXX)
         cp -- "$CONFIG" "$BUILD_CONFIG_TMP/build.json"
         CONFIG="$BUILD_CONFIG_TMP/build.json"
+    elif [[ $COMMAND == publish || $COMMAND == smoke ]]; then
+        CONFIG_DIGEST=$(sha256_file "$CONFIG")
     fi
     single_json "$CONFIG"
     jq -e '
@@ -311,6 +330,11 @@ load_config() {
         and (.qemu.firmware == null or (.qemu.firmware | IN("uefi","bios")))
     ' "$CONFIG" >/dev/null || die "Invalid configuration"
     ALLOW_SELINUX_PERMISSIVE=$(jq -r '.allow_selinux_permissive // false' "$CONFIG")
+    EC2_PRESET=false
+    if jq -e 'has("ec2_host")' "$CONFIG" >/dev/null; then
+        validate_ec2_config
+        EC2_PRESET=true
+    fi
     RUN_ID=$(jq -r '.run_id' "$CONFIG")
     [[ $RUN_ID =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,62}$ ]] || die "Invalid run_id"
     WORK_ROOT=$(absolute_path "$(jq -r '.work_root' "$CONFIG")" "$CONFIG_DIR")
@@ -415,6 +439,10 @@ input_fingerprint() {
         done
     fi
     {
+        if [[ $EC2_PRESET == true ]]; then
+            # Retain the old fingerprint for ordinary v0.16 configuration files.
+            jq -cS '{ec2_host,allow_selinux_permissive,aws}' "$CONFIG"
+        fi
         printf '%s\n' "$PROFILE_ID" "$HOST_PROFILE_ID" "$ISO" "$ISO_SHA" "$OVMF_CODE" "$OVMF_VARS" "$BIOS_ROM" "$SEED_ISO" "$SEED_SHA" "$RPM_DIR" "$GUEST_SOURCE"
         if [[ -n $BOOTSTRAP_SSH_PORT ]]; then printf 'bootstrap_ssh_port=%s\n' "$BOOTSTRAP_SSH_PORT"; fi
         for asset in "$PROFILE" "$HOST_PROFILE" "$PACKAGES_FILE" "$KICKSTART_FILE" "$PREPARE_SCRIPT" \
@@ -452,12 +480,31 @@ open_run() {
     fi
 }
 
+record_phase() {
+    RESULT_PHASE=$1
+}
+
 open_operation() {
     [[ -n $HOST_PROFILE ]] || die "Set .host_profile before running $COMMAND"
     host_check "${1:-$COMMAND}" "$ALLOW_SELINUX_PERMISSIVE"
     open_run
+    # A rejected publisher must not need a writable temp directory. Freeze its
+    # validated input under the lock before any operation can call AWS.
+    if [[ $COMMAND == publish || $COMMAND == smoke ]]; then
+        BUILD_CONFIG_TMP=$(mktemp -d -- "$RUN_DIR/.config.XXXXXXXX")
+        cp -- "$CONFIG" "$BUILD_CONFIG_TMP/build.json"
+        CONFIG="$BUILD_CONFIG_TMP/build.json"
+        verify_file_hash "$CONFIG" "$CONFIG_DIGEST"
+    fi
     start_run_log
+    if [[ $COMMAND == build || $COMMAND == publish || $COMMAND == smoke ]]; then
+        record_phase preflight
+        RESULT_ACTIVE=true
+    fi
     record_host_evidence
+    if [[ $COMMAND == build ]]; then
+        state_write "$RUN_DIR/build-host.json" < "$HOST_EVIDENCE"
+    fi
 }
 
 # A run keeps its SELinux Permissive exception on record once any operation used it.
@@ -509,6 +556,12 @@ finish_main() {
             if (( result == 0 )); then result=1; fi
         fi
     fi
+    if (( result != 0 )) && [[ ${RESULT_ACTIVE:-false} == true ]]; then
+        jq -n --arg command "$COMMAND" --arg phase "$RESULT_PHASE" --arg id "$RUN_ID" \
+            --argjson code "$result" \
+            '{run_id:$id,command:$command,phase:$phase,success:false,exit_code:$code}' |
+            state_write "$RUN_DIR/result.json" || printf '%s\n' 'Could not save failure summary.' >&2
+    fi
     if [[ -n ${BUILD_CONFIG_TMP:-} ]]; then rm -rf -- "$BUILD_CONFIG_TMP"; fi
     exit "$result"
 }
@@ -516,6 +569,13 @@ finish_main() {
 check_build_host() {
     local evidence
     evidence=$(host_report all "$ALLOW_SELINUX_PERMISSIVE")
+    if [[ $VERIFY_NESTED_KVM == true ]]; then
+        # shellcheck source=lib/aws.sh
+        source "$TOOL_ROOT/lib/aws.sh"
+        # shellcheck source=lib/ec2-host.sh
+        source "$TOOL_ROOT/lib/ec2-host.sh"
+        evidence=$(kvm_assess_host "$evidence")
+    fi
     printf '%s\n' "$evidence"
     jq -e '.ready == true' <<< "$evidence" >/dev/null
 }
@@ -886,12 +946,17 @@ status_run() {
         --argjson automation "$(read_state "$RUN_DIR/automation-run.json")" \
         --argjson fresh "$(read_state "$FRESH_STATE")" \
         --argjson build_host "$(read_state "$HOST_EVIDENCE")" \
+        --argjson host_at_build "$(read_state "$RUN_DIR/build-host.json")" \
+        --argjson ec2_host "$(read_state "$RUN_DIR/ec2-host.json")" \
+        --argjson media "$(read_state "$RUN_DIR/media-evidence.json")" \
+        --argjson result "$(read_state "$RUN_DIR/result.json")" \
         --argjson guest "$(read_state "$GUEST_EVIDENCE")" \
         --argjson artifact "$(read_state "$MANIFEST")" \
         --argjson aws "$(read_state "$AWS_STATE")" \
         --argjson resources "$resources" \
         '{run_dir:$path,run:$run,automation:$automation,build_host:$build_host,fresh_boot:$fresh,
-          guest_evidence:$guest,artifact:$artifact,aws:$aws,aws_resources:$resources}'
+          guest_evidence:$guest,artifact:$artifact,aws:$aws,aws_resources:$resources,
+          basis:"local-journal",last_result:$result,ec2_host:$ec2_host,media:$media,host_at_build:$host_at_build}'
 }
 
 read_state() {
@@ -908,10 +973,30 @@ main() {
     EVIDENCE_FILE=
     APPLY=false
     BUILD_ONLY=false
+    FETCH_ISO=false
+    WITH_SMOKE=false
+    RESULT_ACTIVE=false
     ALLOW_SELINUX_PERMISSIVE=false
+    VERIFY_NESTED_KVM=false
     FRESH=false
     RESUME=false
     BOOT_FLAGS=()
+    if [[ $COMMAND == build ]]; then
+        local arg
+        for arg in "$@"; do
+            if [[ $arg == --help || $arg == -h ]]; then usage; exit 0; fi
+        done
+        for arg in "$@"; do
+            if [[ $arg == --preset ]]; then
+                need jq; need realpath
+                # shellcheck source=lib/build-presets.sh
+                source "$TOOL_ROOT/lib/build-presets.sh"
+                build_preset_config "$@"
+                set --
+                break
+            fi
+        done
+    fi
     while (( $# > 0 )); do
         case "$1" in
             --host-profile) [[ $# -ge 2 && -z $HOST_PROFILE_ARG ]] || die "Pass --host-profile once with a value"; HOST_PROFILE_ARG=$2; shift 2 ;;
@@ -919,10 +1004,16 @@ main() {
                 [[ $ALLOW_SELINUX_PERMISSIVE == false ]] || die "Pass --allow-selinux-permissive once"
                 ALLOW_SELINUX_PERMISSIVE=true
                 shift ;;
+            --verify-nested-kvm)
+                [[ $VERIFY_NESTED_KVM == false ]] || die "Pass --verify-nested-kvm once"
+                VERIFY_NESTED_KVM=true
+                shift ;;
             --config) [[ $# -ge 2 && -z $CONFIG_ARG ]] || die "Pass --config once with a value"; CONFIG_ARG=$2; shift 2 ;;
             --evidence) [[ $# -ge 2 && -z $EVIDENCE_FILE ]] || die "Pass --evidence once with a value"; EVIDENCE_FILE=$2; shift 2 ;;
             --apply) APPLY=true; shift ;;
             --build-only) BUILD_ONLY=true; shift ;;
+            --fetch-iso) [[ $FETCH_ISO == false ]] || die "Pass --fetch-iso once"; FETCH_ISO=true; shift ;;
+            --smoke) [[ $WITH_SMOKE == false ]] || die "Pass --smoke once"; WITH_SMOKE=true; shift ;;
             --fresh) FRESH=true; shift ;;
             --resume) RESUME=true; shift ;;
             --nvme) BOOT_FLAGS+=(--nvme); shift ;;
@@ -931,11 +1022,21 @@ main() {
         esac
     done
     [[ $BUILD_ONLY == false || $COMMAND == build ]] || die "--build-only is only for build"
+    [[ $VERIFY_NESTED_KVM == false || $COMMAND == host-check ]] || die "--verify-nested-kvm is only for host-check"
+    [[ $FETCH_ISO == false || $COMMAND == build ]] || die "--fetch-iso is only for build"
+    [[ $WITH_SMOKE == false || ( $COMMAND == build && $BUILD_ONLY == false ) ]] ||
+        die "--smoke requires build with publication"
     [[ $ALLOW_SELINUX_PERMISSIVE == false || $COMMAND == host-plan || $COMMAND == host-check ]] ||
         die "--allow-selinux-permissive is only for host-plan or host-check; use .allow_selinux_permissive in build configuration"
     case "$COMMAND" in
         help|-h|--help) usage; exit 0 ;;
         --version|version) printf '%s\n' "$TOOL_VERSION"; exit 0 ;;
+        presets)
+            [[ -z $CONFIG_ARG && -z $HOST_PROFILE_ARG && $APPLY == false && $FRESH == false &&
+                $RESUME == false && -z $EVIDENCE_FILE && ${#BOOT_FLAGS[@]} == 0 ]] || die "presets takes no options"
+            need jq
+            jq -e '.presets' "$TOOL_ROOT/config/build-presets.json"
+            exit ;;
         profiles|host-profiles)
             need jq
             local profile_filename=guest.json profile_file
@@ -964,6 +1065,8 @@ main() {
     # Trusted paths are adjacent to this script. JSON profiles are never sourced.
     # shellcheck source=lib/host.sh
     source "$TOOL_ROOT/lib/host.sh"
+    # shellcheck source=lib/kvm-runtime.sh
+    source "$TOOL_ROOT/lib/kvm-runtime.sh"
     if [[ $COMMAND == host-plan || $COMMAND == host-check ]]; then
         [[ -z $CONFIG_ARG && -n $HOST_PROFILE_ARG ]] ||
             die "$COMMAND requires --host-profile ID"
@@ -973,6 +1076,8 @@ main() {
         exit
     fi
     [[ -z $HOST_PROFILE_ARG ]] || die "--host-profile is only for host-plan or host-check; use .host_profile"
+    # shellcheck source=lib/build-result.sh
+    source "$TOOL_ROOT/lib/build-result.sh"
     load_config
 
     # shellcheck source=lib/disk.sh
@@ -1022,11 +1127,17 @@ main() {
             disk_export
             seal_guest_evidence ;;
         publish)
-            open_operation; verify_publish_gate; aws_publish ;;
+            open_operation; verify_publish_gate; check_ec2_origin
+            record_phase publish
+            aws_publish
+            published_result ;;
         abort-upload)
             open_operation publish; aws_abort_upload ;;
         smoke)
-            open_operation; verify_publish_gate; aws_smoke ;;
+            open_operation; verify_publish_gate; check_ec2_origin
+            record_phase smoke
+            aws_smoke
+            published_result ;;
     esac
 }
 

@@ -21,6 +21,10 @@ doc-provenance:
 | Official repository OCI | `tests/oci-run-guest.sh` | Pinned Oracle and Azure Linux matrix. Separate Photon OCI component results are listed below |
 | EC2 | `build --apply` and `smoke --apply` | Target-host acceptance procedure for Nested KVM, actual vendor media, guest boot, private AMI, Nitro, and SSM |
 
+The 0.18.0 candidate passed 498 local checks with zero failures or skips on Bash 5.2.37, Python 3.12.16, ShellCheck 0.11.0 and Bats-core 1.14.0. The suite includes 94 syntax and source-mode checks, 2 ShellCheck invocations and 402 Bats cases (7 CLI, 19 harness and 376 regression) across 27 TAP/JUnit pairs. See [nested KVM host qualification](#nested-kvm-host-qualification) for the required post-commit hardware evidence.
+
+The 0.17.0 candidate passed 459 local checks with zero failures or skips on Bash 5.2.37, Python 3.12.16, ShellCheck 0.11.0 and Bats-core 1.14.0. The inventory includes 90 syntax and source-mode checks, 2 ShellCheck invocations and 367 Bats cases (7 CLI, 19 harness and 341 regression) across 25 TAP/JUnit pairs. Use [two-stage user acceptance](#two-stage-user-acceptance) after the reviewed commit. No live EC2 result is claimed.
+
 Version 0.16.0 passed 409 checks with zero failures or skips on Bash 5.2.37 with Python 3.12.16. The run covered 84 syntax and source-mode checks, 2 ShellCheck 0.11.0 invocations, and 323 Bats 1.14.0 cases (7 CLI, 19 harness, and 297 regression) across 22 reconciled TAP/JUnit pairs.
 
 Version 0.15.2 passed 405 checks with zero failures or skips on Bash 5.2.37 with Python 3.12.16. The run covered 84 syntax and source-mode checks, 2 ShellCheck 0.11.0 invocations, and 319 Bats 1.14.0 cases (7 CLI, 19 harness, and 293 regression) across 22 reconciled TAP/JUnit pairs.
@@ -205,12 +209,17 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | AWS CLI v2 and signed ZIP installation | `aws-test-cli.bats` | 8 |
 | Guest SSM distribution and repository-first AWS CLI | `aws-test-guest-tools.bats` | 14 |
 | AWS release and multipart recovery | `aws-test-release.bats` | 20 |
-| AWS smoke and SSM | `aws-test-smoke.bats` | 16 |
+| AWS smoke and SSM | `aws-test-smoke.bats` | 22 |
+| EC2 builder identity, boot and parent AMI | `aws-test-ec2-host.bats` | 24 |
 | Signed SSM Agent RPM installation | `aws-test-ssm-install.bats` | 4 |
-| Unattended build and checkpoint recovery | `builder-test-automation.bats` | 12 |
+| Unattended build and checkpoint recovery | `builder-test-automation.bats` | 14 |
+| Preset CLI and immutable configuration | `builder-test-presets.bats` | 8 |
+| Two-host CLI and integrated registration | `builder-test-chain.bats` | 8 |
 | Azure Linux repository-backed installation | `builder-test-azure-repository.bats` | 3 |
 | Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 50 |
-| Profile-driven build host setup | `builder-test-host-setup.bats` | 15 |
+| Profile-driven build host setup | `builder-test-host-setup.bats` | 26 |
+| KVM provisioning and user access | `builder-test-kvm-setup.bats` | 8 |
+| QMP, UEFI and NVMe runtime probe | `builder-test-kvm-probe.bats` | 12 |
 | Install lifecycle, disk export, and AMI publishing | `builder-test-lifecycle.bats` | 35 |
 | Oracle Linux repository and UEK selection | `builder-test-oracle-repository.bats` | 5 |
 | Oracle Linux UEFI and guest evidence | `builder-test-oracle-uefi.bats` | 17 |
@@ -222,7 +231,7 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Official OCI RPM planning, resolution, and reconciliation | `oci-test-rpm-policy.bats` | 9 |
 | Photon ISO installer, guest proof, VMDK, and publication contracts | `builder-test-photon-iso.bats` | 7 |
 | Azure GPT, LVM, and ext4 root growth | `linux-test-azure-root-growth.bats` | 5 |
-| **Total** | **22 suites** | **323** |
+| **Total** | **27 suites** | **402** |
 
 The Bats assertions cover accepted and rejected requests, expected mock argument boundaries, file state, and the absence of writes or calls in guarded paths. The kernel transition fixture runs Python internals with guest writes and host commands replaced by test observation hooks. OCI matrix cases exercise local evidence handling. Use the container runner for the separate OCI qualification procedure.
 
@@ -233,6 +242,93 @@ bats --formatter tap --filter '^test_register_permission_denial_prevents_mutatio
 ```
 
 The direct filtered command is useful for diagnosis. The strict regression gate validates each registered suite against its full inventory. `--require-no-skips` also makes missing signed artifacts or unavailable namespace support visible as a failure of the requested gate.
+
+### Nested KVM host qualification
+
+Use the [two-stage commands](#two-stage-user-acceptance) before any ISO retrieval. Run each line separately. Replace `ec2-user` or `cloud-user` with the actual non-root build account if necessary. Use a trusted checkout accessible to that account. The setup invocation through `runuser` uses a clean environment, IMDSv2, the host's instance profile, STS and read-only EC2 access. Do not rely on an administrator's home directory or credentials.
+
+| Point | Required evidence | Action if missing |
+| --- | --- | --- |
+| Plan | `nested_kvm.requested: true`, intended local account, null provisioning and assessment | Correct the OS selection or user before applying |
+| Apply | Exit zero, `status: ready`, `nested_kvm.provisioning.device_access: true`, `nested_kvm.assessment.passed: true` | If `reboot-required`, restart and rerun setup. If `kvm-failed`, retain stderr and the blockers, correct the cause and reapply |
+| Session | Log in again after a membership change. Run `host-check --verify-nested-kvm` without sudo. Require exit zero, `ready: true`, `nested_kvm.passed: true` and the same effective UID as provisioning | Check stale sessions, SELinux, ACLs, permissions and access to the checkout |
+| Local runtime | `nested_kvm.runtime.kvm_enabled: true`, `vcpus: 2`, `nvme_read_bytes` greater than zero and `phase: complete` | Check virtualization exposure, QEMU/NVMe, matched OVMF files and stderr. Never enable TCG for this acceptance |
+| EC2 | `nested_kvm.ec2.verified: true`, expected instance, Region and account, `nested_virtualization: enabled` | Check IMDSv2, role, EC2 read permissions, network and instance CPU options |
+| Build | `ec2_host.kvm_runtime.passed: true` before media acquisition | Treat new failure as current. An earlier positive result cannot override it |
+
+The first operator test can use the approved AL2023 Permissive exception. The second requires Oracle Enforcing. Record `nested_kvm.vendor_support` and the Oracle warning separately. Changing vendor support status is outside the test's scope. A missing CPU extension may require changing the EC2 instance type or enabling nested virtualization while stopped. The kernel nested parameter on the build host controls another level of virtualization. It is not a substitute for the EC2 setting. Never grant world access to the device or turn off SELinux to satisfy a check.
+
+Reproduce local negative and positive test contracts with the following suites. The Bats peers exercise QMP event ordering, identifiers, CPU count, disabled acceleration, unrelated disk I/O, timeout and cleanup. The user and package tests simulate module loading and group membership. None requires changing an account or provisioning an EC2 instance.
+
+```bash
+bats --formatter tap tests/builder-test-kvm-setup.bats tests/builder-test-kvm-probe.bats \
+  tests/builder-test-host-setup.bats tests/aws-test-ec2-host.bats tests/builder-test-chain.bats
+```
+
+On 2026-12-12 JST a separate local QEMU 10.0.13 diagnostic used TCG, OVMF 2025.02, q35, two vCPUs and 512 MiB. The named NVMe read counter increased from 0 to 4096 bytes after starting firmware. A separate disposable NVMe boot reached a synthetic EFI application. `query-kvm` reported `enabled: false`. The production worker rejected the unavailable KVM accelerator, and the actual CLI returned nonzero on this non-EC2 host. This validates the diagnostic method and the rejection path. Live KVM qualification remains pending.
+
+### Two-stage user acceptance
+
+Test the end-user interface from the same reviewed commit on both hosts. Use a new private workspace for each host. Prepare IAM, a private bucket, an instance profile, a supported EC2 type with nested virtualization enabled, networking and writable storage before the test. Grant the [caller permissions](config/aws-caller-policies.md), including the EC2 host and image attribute reads. Replace the example account, Region, bucket, parent image ID and any smoke parameters. Use a normal build user except for setup apply. Apply the [nested KVM qualification criteria](#nested-kvm-host-qualification) on both hosts. If group membership changes, start a new login session before running the third command in each preparation block. Require a successful setup assessment and `host-check` with `ready: true` and `nested_kvm.passed: true` before building.
+
+1. On AL2023 in active Permissive, plan and apply the exception only on this host. This run explicitly authorizes a private, unshared Oracle AMI for the second host. Retain the warning. Do not count it as Enforcing qualification.
+
+```bash
+./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
+sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive --kvm-user ec2-user
+./build-iso-to-ec2-ami.sh host-check --host-profile amazon-linux/2023 --allow-selinux-permissive --verify-nested-kvm
+```
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset al2023-ol10 \
+  --work-root /data/iso-ami --run-id ol10-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --allow-selinux-permissive --apply
+```
+
+2. Require exit zero, `success: true`, `ami_available: true`, `boot_mode: uefi`, `launch_permissions_verified: true`, `ec2_host.kvm_probe_passed_in_run: true` and `selinux.permissive_used_in_run: true`. Keep the returned `ami_id` and `run_id`. Provision a fresh EC2 builder from that AMI in the same account and Region with UEFI, IMDSv2 required, nested virtualization enabled and sufficient separate storage. Do not substitute a vendor image or a smoke instance. This is an experimental nested KVM host on Oracle Linux. [Oracle support boundary](https://docs.oracle.com/en/operating-systems/oracle-linux/10/kvm-user/kvm-SystemRequirementsandRecommendations.html)
+
+3. On that Oracle Linux 10.3 UEK 8 host in Enforcing, wait for cloud-init and relabeling to complete. Keep the original running kernel. Use the exact parent IDs in the Azure build.
+
+```bash
+./tools/setup-build-host.sh --host-profile oracle-linux/10 --plan --kvm-user cloud-user --verify-default-kernel
+sudo ./tools/setup-build-host.sh --host-profile oracle-linux/10 --apply --kvm-user cloud-user --verify-default-kernel
+./build-iso-to-ec2-ami.sh host-check --host-profile oracle-linux/10 --verify-nested-kvm
+```
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset ol10-azure4 \
+  --work-root /data/iso-ami --run-id az4-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --parent-ami-id ami-REPLACE_FROM_STAGE_1 --parent-run-id ol10-uat-01 \
+  --apply
+```
+
+Require the same successful build fields, now with `selinux.permissive_used_in_run: false`, `ec2_host.parent_verified: true`, `ec2_host.image_id` equal to the first AMI and `ec2_host.parent_run_id` equal to the first run. Check that setup apply returned `default_kernel_verified: true`. A null `ec2_host.default_kernel_verified` during the build means the non-root reread was unavailable. Keep the privileged setup result as the independent check. If neither check succeeded, leave host acceptance pending. Require a different AMI and root snapshot from the parent. An active local SSM service alone does not establish managed-node connectivity.
+
+**Optional live smoke.** If the scope includes EC2 launches and SSM, replace the third step's build command with this complete variant from the first attempt. It launches two billable instances, requires an authorized guest role and SSM connectivity, and leaves the instances for operator cleanup.
+
+```bash
+./build-iso-to-ec2-ami.sh build --preset ol10-azure4 \
+  --work-root /data/iso-ami --run-id az4-uat-01 \
+  --account-id 123456789012 --region ap-northeast-1 --bucket REPLACE_BUCKET \
+  --parent-ami-id ami-REPLACE_FROM_STAGE_1 --parent-run-id ol10-uat-01 \
+  --smoke --smoke-instance-type m8i.large --smoke-launch-count 2 \
+  --smoke-subnet-id subnet-REPLACE --smoke-security-group-id sg-REPLACE \
+  --smoke-instance-profile-arn arn:aws:iam::123456789012:instance-profile/REPLACE_SSM \
+  --apply
+```
+
+Require `smoke_requested: true`, `smoke_status: guest-probe-ok` and the expected distinct instances. The probe checks current firmware, guest identity, kernel, storage, networking, cloud-init and component versions. Preserve the instance IDs and boot IDs. A null smoke result or control-plane evidence alone cannot pass guest acceptance. Confirm cleanup in AWS. SSH key delivery, expanded volumes, reboot persistence and residual secret inspection belong to the extended [EC2 acceptance](#ec2-acceptance).
+
+**Recovery and evidence.** Stop on any nonzero exit. Use `./build-iso-to-ec2-ami.sh status --config /data/iso-ami/az4-uat-01.json` on the original host (use `ol10-uat-01.json` for the first build). Preserve the run, `last_result`, `aws_resources`, and stderr. Status is a local snapshot, including any prior success before an early failure. Retry the identical command after correcting a transient cause. Reconcile AWS resources first if publication or smoke may already have started. Never edit the generated configuration to change parameters in place.
+
+The CLI tests use simulated EC2 identities, AWS calls and QEMU with synthetic installation media. They exercise the real entry point, including propagation of the first result to the second request. They cannot establish live hardware or service support. Exercise the focused cases with this command.
+
+```bash
+bats --formatter tap tests/builder-test-presets.bats tests/aws-test-ec2-host.bats \
+  tests/builder-test-chain.bats tests/aws-test-smoke.bats
+```
 
 ### Build host setup and SELinux policy
 
@@ -251,7 +347,7 @@ Qualify setup on a disposable AL2023 instance before using it on a reusable buil
 - **Formal host qualification** uses `--plan` followed by `sudo` with `--apply` and the default Enforcing policy. Check the package manager, AWS CLI source, configured mode, runtime mode, and `selinux.reboot_required`. Reboot when requested, capture `getenforce`, the context of `/etc/selinux/config`, and boot AVC observations if audit is available. Apply setup again to verify idempotence. Set `allow_selinux_permissive` to `false` or omit it in the build JSON. [Amazon Linux 2023 Enforcing](https://docs.aws.amazon.com/linux/al2023/ug/enforcing-mode.html)
 - **Explicit Permissive diagnostic** uses `--allow-selinux-permissive` with setup `--plan` and `--apply`, and with `host-check`. Verify package installation, unchanged runtime mode and `/etc/selinux/config` checksum and label, `selinux.reboot_required: false`, and the warning on stderr and in JSON. After setup, record the nonzero status and `selinux-not-enforcing` blocker from the default `host-check`. Check `ready: true` and `selinux.permissive_used: true` in the opted-in report.
 
-Prepare separate guest configurations and verified vendor ISOs outside the checkout. Set `allow_selinux_permissive` to `true` in both build configurations and choose a fresh, distinct `run_id` for each guest. Follow the configuration and media steps in the [Permissive quick start](README.md#amazon-linux-2023-with-selinux-permissive). Start Azure Linux 4.0 after Oracle Linux 10 exports successfully.
+For the independent same-host VMDK diagnostic only, prepare separate guest configurations and verified vendor ISOs outside the checkout. Set `allow_selinux_permissive` to `true` in both build configurations and choose a fresh, distinct `run_id` for each guest. Follow the configuration and media steps in the [Permissive quick start](README.md#amazon-linux-2023-with-selinux-permissive). Start Azure Linux 4.0 after Oracle Linux 10 exports successfully.
 
 ```bash
 run_dir="$HOME/iso-to-ec2-ami-work"
@@ -269,7 +365,7 @@ For formal qualification on either host, run the default `host-check` under the 
 
 ### Automated build
 
-Eleven registered Azure Bats cases exercise the shipped `build` command. Media preparation, QEMU, and AWS API doubles make phase entry, serial evidence, conversion, and publication observable. Cases cover missing `--apply`, unsupported profiles, a full private UEFI AMI build, idempotent rerun after success, missing and duplicate guest evidence, preservation of a pre-existing disk, interrupted installation, AWS import retry without a new installation or upload, VMDK conversion retry without a new boot, and a verification-only retry after a guest readiness rejection. [Automated build suite](tests/builder-test-automation.bats)
+The registered automation Bats cases exercise the shipped `build` command. Media preparation, QEMU, and AWS API doubles make phase entry, serial evidence, conversion, and publication observable. Cases cover missing `--apply`, unsupported profiles, a full private UEFI AMI build, idempotent rerun after success, missing and duplicate guest evidence, preservation of a pre-existing disk, interrupted installation, AWS import retry without a new installation or upload, VMDK conversion retry without a new boot, and a verification-only retry after a guest readiness rejection. [Automated build suite](tests/builder-test-automation.bats)
 
 ```bash
 bash tests/run-all.sh --tier regression --require-no-skips
@@ -402,6 +498,8 @@ Use `--case ID` for a targeted run. Preserve the case result, source and fixture
 OCI reuse checks the staged source paths and hash. Rerun any affected case after changing the staged sources, even when the case and package pins stay the same.
 
 ### EC2 acceptance
+
+This is the extended Enforcing release qualification. Use [two-stage user acceptance](#two-stage-user-acceptance) for the AL2023 Permissive → Oracle Enforcing → Azure trial.
 
 Start live acceptance after the GitHub sandbox intake commit. Check out the exact commit in a clean worktree, record its full SHA, and include it with evidence kept outside the checkout. For the first live host qualification, use Oracle Linux 10 through a verified VMDK with `--build-only`. Retain the phase logs, `guest-evidence.json`, and `artifact.json` for review. Subsequent AMI publication and smoke qualify the selected AWS account and Region.
 

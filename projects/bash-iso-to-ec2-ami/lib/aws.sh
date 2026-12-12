@@ -13,11 +13,16 @@ AWS_LIB_DIRECTORY=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source "$AWS_LIB_DIRECTORY/aws-multipart.sh"
 
 aws_api() {
+    local connect_timeout=15 read_timeout=90
+    if [[ ${AWS_CALL_TIMEOUT_PROFILE:-} == host-check ]]; then
+        connect_timeout=5
+        read_timeout=15
+    fi
     # Older CLI versions already emit legacy text and ignore this variable.
     AWS_CLI_ERROR_FORMAT=legacy AWS_RETRY_MODE=standard AWS_MAX_ATTEMPTS=${AWS_CALL_ATTEMPTS:-3} \
         AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true \
         command "${HOST_AWS_CLI:-aws}" --region "$AWS_RUN_REGION" --output json --no-cli-pager \
-        --cli-connect-timeout 15 --cli-read-timeout 90 "$@"
+        --cli-connect-timeout "$connect_timeout" --cli-read-timeout "$read_timeout" "$@"
 }
 
 aws_is_error() {
@@ -506,8 +511,20 @@ aws_register_image() {
     aws_json_set --arg id "$AWS_AMI_ID" '.ami_id = $id'
 }
 
+# Check the snapshot before registration, and both identities on publication and smoke.
+aws_check_parent_resources() {
+    [[ ${EC2_PRESET:-false} == true ]] || return 0
+    jq -se --arg snap "$AWS_SNAPSHOT_ID" --arg ami "${1:-}" '
+        length==1 and (.[0] | .verified==true and
+            (.parent_verified==false or (.parent_verified==true and
+                (.parent_snapshot_id|type=="string") and .parent_snapshot_id!=$snap
+                and (.image_id|type=="string") and .image_id!=$ami)))' \
+        "$RUN_DIR/ec2-host.json" >/dev/null || die "Child image or snapshot conflicts with the verified parent."
+}
+
 aws_wait_image() {
     local started=$SECONDS result status
+    aws_check_parent_resources "$AWS_AMI_ID"
     while true; do
         if ! result=$(aws_api ec2 describe-images --owners self --image-ids "$AWS_AMI_ID" 2>&1); then
             aws_is_error "$result" DescribeImages InvalidAMIID.NotFound ||
@@ -521,7 +538,17 @@ aws_wait_image() {
             status=$(jq -er '.Images[0].State' <<< "$result") || die "AMI state is unavailable."
         fi
         case $status in
-            available) aws_json_set '.ami_available = true'; return 0 ;;
+            available)
+                if [[ ${EC2_PRESET:-false} == true ]]; then
+                    local permission
+                    permission=$(aws_api ec2 describe-image-attribute --image-id "$AWS_AMI_ID" --attribute launchPermission) ||
+                        die "Cannot verify AMI launch permissions. Check ec2:DescribeImageAttribute."
+                    jq -se --arg id "$AWS_AMI_ID" 'length==1 and .[0].ImageId==$id and .[0].LaunchPermissions==[]' \
+                        <<< "$permission" >/dev/null || die "The preset requires an unshared AMI. Inspect launch permissions."
+                    aws_output_write "$RUN_DIR/aws-image-permissions.json" "$permission"
+                fi
+                aws_json_set '.ami_available = true'
+                return 0 ;;
             pending)
                 (( SECONDS - started < AWS_RUN_TIMEOUT )) ||
                     die "AMI is still pending. Re-run publish to resume."
@@ -544,6 +571,7 @@ aws_publish() {
         AWS_IMPORT_TASK=$(jq -r '.import_task_id // ""' "$AWS_STATE")
     fi
     aws_wait_snapshot
+    aws_check_parent_resources
     aws_register_image
     aws_wait_image
     log "Private AMI is available: $AWS_AMI_ID ($AWS_DISK_BOOT)"

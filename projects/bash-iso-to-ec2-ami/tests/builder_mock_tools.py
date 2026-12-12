@@ -154,6 +154,8 @@ elif tool.startswith("qemu-system-"):
 elif tool == "aws":
     service, command = args[:2]
     account_id = "123456789012"
+    fixture_ami = os.environ.get("MOCK_AMI_ID", "ami-00000000000000001")
+    fixture_snapshot = os.environ.get("MOCK_SNAPSHOT_ID", "snap-00000000000000001")
     state_path = test_dir / "aws.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     if service == "sts" and command == "get-caller-identity":
@@ -203,7 +205,7 @@ elif tool == "aws":
         task_id = "import-snap-00000000000000001"
         output(task_id if option("--query") == "ImportTaskId" else {"ImportTaskId": task_id})
     elif service == "ec2" and command == "describe-import-snapshot-tasks":
-        value = {"Status": "completed", "SnapshotId": "snap-00000000000000001", "Progress": "100"}
+        value = {"Status": "completed", "SnapshotId": fixture_snapshot, "Progress": "100"}
         if scenario == "import-fails":
             value = {"Status": "deleted", "StatusMessage": "Mock rejected disk"}
         if scenario == "different-import-snapshot":
@@ -213,10 +215,10 @@ elif tool == "aws":
         tags = state.get("snapshot_tags", [])
         if scenario == "conflicting-snapshot-tag":
             tags = [{"Key": "BuildRunId", "Value": "unrelated"}]
-        output({"Snapshots": [{"SnapshotId": "snap-00000000000000001", "State": "completed",
+        output({"Snapshots": [{"SnapshotId": fixture_snapshot, "State": "completed",
                                "OwnerId": account_id, "VolumeSize": 16, "Tags": tags}]})
     elif service == "ec2" and command == "create-tags":
-        assert option("--resources") == "snap-00000000000000001"
+        assert option("--resources") == fixture_snapshot
         if scenario == "snapshot-tag-denied":
             failure("Mock tag permission denied", 254)
         state["snapshot_tags"] = json_argument("--tags")
@@ -234,22 +236,23 @@ elif tool == "aws":
         state["image_tags"] = tags[0]["Tags"] if isinstance(tags, list) else [{"Key": "BuildRunId", "Value": "test-run"}]
         state["image_imds_support"] = option("--imds-support")
         state["image_tpm_support"] = option("--tpm-support")
-        image_id = "ami-00000000000000001"
+        image_id = fixture_ami
         output(image_id if option("--query") == "ImageId" else {"ImageId": image_id})
     elif service == "ec2" and command == "describe-images":
-        image = {"ImageId": "ami-00000000000000001", "Name": state.get("image_name"),
+        image = {"ImageId": fixture_ami, "Name": state.get("image_name"),
                  "State": "available", "Public": scenario == "public-ami", "OwnerId": account_id,
                  "Architecture": "x86_64", "RootDeviceName": "/dev/sda1", "EnaSupport": True,
                  "BootMode": state.get("image_boot_mode", "uefi"), "VirtualizationType": "hvm",
                  "Tags": state.get("image_tags", []),
-                 "BlockDeviceMappings": [{"DeviceName": "/dev/sda1", "Ebs": {"SnapshotId": "snap-00000000000000001"}}]}
+                 "BlockDeviceMappings": [{"DeviceName": "/dev/sda1", "Ebs": {"SnapshotId": fixture_snapshot}}]}
         if state.get("image_imds_support"):
             image["ImdsSupport"] = state["image_imds_support"]
         if state.get("image_tpm_support"):
             image["TpmSupport"] = state["image_tpm_support"]
         output({"Images": [image] if state.get("registered") else []})
-    elif service == "ec2" and command == "describe-images-attribute":
-        output({"LaunchPermissions": []})
+    elif service == "ec2" and command == "describe-image-attribute":
+        assert option("--attribute") == "launchPermission" and option("--image-id") == fixture_ami
+        output({"ImageId": fixture_ami, "LaunchPermissions": [{"UserId": "111122223333"}] if scenario == "shared-ami" else []})
     elif service == "ec2" and command == "describe-instance-types":
         output({"InstanceTypes": [{"InstanceType": "m7i.large",
             "ProcessorInfo": {"SupportedArchitectures": ["x86_64"]},
@@ -260,7 +263,8 @@ elif tool == "aws":
         output({"Instances": [{"InstanceId": state["instance"]}]})
     elif service == "ec2" and command == "describe-instances":
         details = {"InstanceId": state.get("instance"), "State": {"Name": "running"},
-                   "ImageId": "ami-00000000000000001", "SubnetId": "subnet-00000000000000001",
+                   "CurrentInstanceBootMode": state.get("image_boot_mode", "uefi"),
+                   "ImageId": fixture_ami, "SubnetId": "subnet-00000000000000001",
                    "MetadataOptions": {"HttpTokens": "required"},
                    "Tags": [{"Key": "BuildRunId", "Value": "test-run"}]}
         output({"Reservations": [{"OwnerId": account_id,

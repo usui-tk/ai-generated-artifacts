@@ -13,14 +13,21 @@ export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
 TOOL_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 # shellcheck source=lib/host.sh
 source "$TOOL_ROOT/lib/host.sh"
+# shellcheck source=lib/kvm-setup.sh
+source "$TOOL_ROOT/lib/kvm-setup.sh"
 
 die() { printf 'Host setup: %s\n' "$*" >&2; exit 1; }
 
 setup_usage() {
-    printf '%s\n' 'Usage: setup-build-host.sh --host-profile ID (--plan|--apply) [--allow-selinux-permissive] [--aws-cli-fixtures DIR]' \
+    printf '%s\n' 'Usage: setup-build-host.sh --host-profile ID (--plan|--apply) [--kvm-user NAME] [--allow-selinux-permissive] [--require-nested-cli] [--verify-default-kernel] [--aws-cli-fixtures DIR]' \
         '  --plan   Report the local state and packages to provision.' \
         '  --apply  Install missing packages and configure SELinux Enforcing by default.' \
+        '  --kvm-user NAME  On apply, load the KVM module and grant local kvm membership if needed.' \
+        '                   Verify EC2 and boot OVMF on KVM as NAME. Implies --require-nested-cli.' \
         '  --allow-selinux-permissive  Prepare an active Permissive host for diagnostics with a warning.' \
+        '  --require-nested-cli  Check the EC2 nested model offline. On apply, upgrade only the CLI RPM' \
+        '                        if needed, then use a side-by-side signed ZIP if allowed and required.' \
+        '  --verify-default-kernel  On apply, require the saved GRUB default to match the running kernel before and after setup.' \
         '  --aws-cli-fixtures DIR  Supply the pinned ZIP and detached signature for fallback.'
 }
 
@@ -29,6 +36,15 @@ setup_arch() { uname -m; }
 setup_os_value() { host_os_value "$1"; }
 setup_selinux_config() { printf '%s\n' /etc/selinux/config; }
 setup_kernel_cmdline() { cat /proc/cmdline; }
+
+# The build itself runs without root and may lack read access to the saved GRUB entry.
+setup_check_default_kernel() {
+    local running saved
+    running=$(uname -r) || die 'Cannot read the running kernel.'
+    saved=$(grubby --default-kernel) || die 'Cannot read the saved GRUB default kernel.'
+    [[ -n $running && $saved == "/boot/vmlinuz-$running" ]] ||
+        die 'The saved GRUB default does not match the running kernel.'
+}
 
 setup_selinux_runtime() {
     if command -v getenforce >/dev/null; then
@@ -180,13 +196,16 @@ PY
 setup_report() {
     local operation=$1 status=$2 profile_id=$3 manager=$4 packages=$5 strategy=$6 package=$7 source=$8
     local runtime=$9 configured=${10} needs_change=${11} changed=${12} reboot=${13}
-    local permissive_allowed=${14} permissive_used=${15} warnings='[]'
+    local permissive_allowed=${14} permissive_used=${15} require_nested=${16} nested_model=${17} warnings='[]'
     if [[ $permissive_used == true ]]; then warnings='["selinux-permissive-allowed"]'; fi
     # All interpolated values are fixed enumerations, validated manifest identifiers, or pre-encoded JSON.
     printf '{"operation":"%s","status":"%s","profile_id":"%s","package_manager":"%s","packages":%s,' \
         "$operation" "$status" "$profile_id" "$manager" "$packages"
     printf '"iso_acquisition_commands":["curl","gpg"],'
-    printf '"aws_cli":{"strategy":"%s","package":"%s","verified_source":"%s"},' "$strategy" "$package" "$source"
+    printf '"verify_default_kernel":%s,"default_kernel_verified":%s,' "${18}" "${19}"
+    printf '"nested_kvm":%s,' "${20}"
+    printf '"aws_cli":{"strategy":"%s","package":"%s","verified_source":"%s",' "$strategy" "$package" "$source"
+    printf '"require_nested_cli":%s,"nested_model":"%s"},' "$require_nested" "$nested_model"
     printf '"selinux":{"runtime_mode":"%s","configured_mode":"%s","required_mode":"Enforcing",' "$runtime" "$configured"
     printf '"configuration_change_required":%s,"configuration_changed":%s,"reboot_required":%s,' \
         "$needs_change" "$changed" "$reboot"
@@ -243,7 +262,12 @@ setup_install_command_providers() {
     shift
     local -a missing=()
     for tool in "$@"; do
-        command -v "$tool" >/dev/null || missing+=("/usr/bin/$tool")
+        if ! command -v "$tool" >/dev/null; then
+            case "$tool" in
+                modprobe|runuser|usermod) missing+=("/usr/sbin/$tool") ;;
+                *) missing+=("/usr/bin/$tool") ;;
+            esac
+        fi
     done
     if (( ${#missing[@]} > 0 )); then
         "$manager" -y install -- "${missing[@]}" >&2 || die 'Cannot install required tool providers.'
@@ -253,8 +277,38 @@ setup_install_command_providers() {
     done
 }
 
+setup_verified_native_cli() {
+    local evidence
+    evidence=$(aws_cli_native_probe "$1") || die 'Cannot inspect the installed native AWS CLI v2.'
+    if ! jq -se 'length == 1 and .[0].ready == true' <<<"$evidence" >/dev/null; then
+        jq -r '.blockers[]?' <<<"$evidence" >&2
+        die 'The native AWS CLI v2 did not pass verification.'
+    fi
+    printf '%s\n' "$evidence"
+}
+
+# Only a valid skeleton with an absent field permits a change of CLI source.
+# Run the verified executable with no credential chain or inherited AWS overrides.
+setup_nested_model() (
+    local cli stage model
+    cli=$(jq -ser 'select(length==1) | .[0] | select(.ready==true)
+        | .resolved_path | strings | select(startswith("/"))' <<<"$1") ||
+        die 'Cannot identify a verified AWS CLI executable for the nested model check.'
+    stage=$(mktemp -d -- /tmp/iso-ami-nested-model.XXXXXXXX) || die 'Cannot stage the AWS CLI model check.'
+    trap 'rm -rf -- "$stage"' EXIT
+    model=$(env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C "HOME=$stage" \
+        AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true \
+        AWS_CLI_AUTO_PROMPT=off AWS_PAGER= "$cli" --no-cli-pager --no-sign-request --region us-east-1 \
+        ec2 run-instances --generate-cli-skeleton input) || die 'Cannot inspect the local AWS CLI run-instances model.'
+    jq -ser 'select(length==1) | .[0] | select((.ImageId|type)=="string")
+        | .CpuOptions | objects | if has("NestedVirtualization") then
+            select((.NestedVirtualization|type)=="string") | "ready"
+          else "missing" end' <<<"$model" || die 'Invalid AWS CLI run-instances model.'
+)
+
 setup_apply_aws_cli() {
-    local manager=$1 strategy=$2 package=$3 alternate=$4 fixtures=$5 decision=0 evidence
+    local manager=$1 strategy=$2 package=$3 alternate=$4 fixtures=$5 require_nested=$6 decision=0 evidence
+    local source=official-zip-verified nested=not-checked model
     if [[ $strategy == native-awscli2 ]]; then
         if rpm -q -- "$package" >/dev/null 2>&1; then
             decision=0
@@ -266,29 +320,82 @@ setup_apply_aws_cli() {
                 if ! rpm -q -- "$package" >/dev/null 2>&1; then
                     "$manager" -y install -- "$package" >&2 || die 'Native AWS CLI v2 RPM installation failed.'
                 fi
-                evidence=$(aws_cli_native_probe "$package") || die 'Cannot inspect the installed native AWS CLI v2.'
-                if ! jq -se 'length == 1 and .[0].ready == true' <<<"$evidence" >/dev/null; then
-                    jq -r '.blockers[]?' <<<"$evidence" >&2
-                    die 'The native AWS CLI v2 did not pass verification.'
+                evidence=$(setup_verified_native_cli "$package") || return 1
+                source=native-rpm-verified
+                if [[ $require_nested == false ]]; then
+                    printf '%s %s\n' "$source" "$nested"
+                    return
                 fi
-                printf '%s\n' native-rpm-verified
-                return ;;
+                model=$(setup_nested_model "$evidence") || return 1
+                if [[ $model == missing ]]; then
+                    "$manager" -y --refresh --setopt='*.skip_if_unavailable=False' upgrade -- "$package" >&2 ||
+                        die 'AWS CLI RPM upgrade failed. Check the enabled repositories before retrying.'
+                    evidence=$(setup_verified_native_cli "$package") || return 1
+                    model=$(setup_nested_model "$evidence") || return 1
+                fi
+                if [[ $model == ready ]]; then
+                    printf '%s %s\n' "$source" "$source"
+                    return
+                fi
+                [[ $alternate == aws-official-zip ]] ||
+                    die 'AWS CLI RPM lacks NestedVirtualization and this profile has no signed fallback.'
+                printf '%s\n' 'Host setup: AWS CLI RPM lacks NestedVirtualization. Checking the side-by-side signed CLI.' >&2 ;;
             1) [[ $alternate == aws-official-zip ]] || die 'Native AWS CLI v2 unavailable and profile has no signed fallback.' ;;
             *) die 'Cannot determine native AWS CLI v2 RPM availability from the enabled repositories.' ;;
         esac
     fi
 
-    if ! aws_cli_zip_probe >/dev/null 2>&1; then
+    if ! evidence=$(aws_cli_zip_probe 2>/dev/null); then
         setup_install_command_providers "$manager" unzip cmp
         setup_install_zip "$fixtures" || die 'Signed AWS CLI ZIP installation failed.'
-        aws_cli_zip_probe >/dev/null || die 'The managed AWS CLI ZIP did not pass verification.'
+        evidence=$(aws_cli_zip_probe) || die 'The managed AWS CLI ZIP did not pass verification.'
     fi
-    printf '%s\n' official-zip-verified
+    if [[ $require_nested == true ]]; then
+        model=$(setup_nested_model "$evidence") || return 1
+        [[ $model == ready ]] || die 'The verified AWS CLI ZIP lacks NestedVirtualization. Review the CLI lock.'
+        nested=official-zip-verified
+    fi
+    printf '%s %s\n' "$source" "$nested"
+}
+
+setup_evaluate_kvm() {
+    local user=$1 profile=$2 allow=$3 preparation report uid rc=0
+    local -a check=("$TOOL_ROOT/build-iso-to-ec2-ami.sh" host-check --host-profile "$profile" --verify-nested-kvm)
+    if [[ $allow == true ]]; then check+=(--allow-selinux-permissive); fi
+    if ! preparation=$(kvm_setup_prepare "$user"); then
+        KVM_RESULT=$(jq -c '.blockers=["kvm-provisioning-failed"]' <<< "$KVM_RESULT")
+        return 1
+    fi
+    uid=$(jq -ser --arg user "$user" 'select(length==1) | .[0] |
+        select(.user==$user and .device_access==true) | .uid | select(type=="number" and .>0)' \
+        <<< "$preparation") || return 1
+    KVM_RESULT=$(jq -c --argjson p "$preparation" '.provisioning=$p' <<< "$KVM_RESULT") || return 1
+    kvm_setup_validate_user "$user"
+    report=$(kvm_as_user "$user" "${check[@]}") || rc=$?
+    if ! jq -se --arg profile "$profile" --argjson uid "$uid" '
+        length==1 and (.[0] | .profile_id==$profile and .nested_kvm.uid==$uid and
+        (.blockers|type=="array") and (.nested_kvm.passed|type=="boolean"))' \
+        <<< "$report" >/dev/null 2>&1; then
+        KVM_RESULT=$(jq -c '.blockers=["kvm-user-report-invalid"]' <<< "$KVM_RESULT")
+        return 1
+    fi
+    KVM_RESULT=$(jq -c --argjson base "$KVM_RESULT" '
+        $base + {assessment:.nested_kvm,blockers:.blockers}' <<< "$report") || return 1
+    if (( rc != 0 )) || ! jq -e '.ready==true and .blockers==[] and
+        (.nested_kvm | .passed==true and .runtime.passed==true and .runtime.kvm_enabled==true
+          and (.runtime.nvme_read_bytes|type=="number" and .>0)
+          and .ec2.verified==true and .ec2.nested_virtualization=="enabled")' <<< "$report" >/dev/null; then
+        KVM_RESULT=$(jq -c 'if .blockers==[] then .blockers=["kvm-user-check-failed"] else . end' <<< "$KVM_RESULT")
+        return 1
+    fi
 }
 
 setup_main() {
     local profile_id='' operation='' fixtures='' config runtime configured cmdline os version arch bootstrap
     local manager strategy package alternate packages entry aws_source=not-checked
+    local require_nested=false nested_model=not-checked cli_selection
+    local verify_kernel=false kernel_verified=null
+    local kvm_user='' KVM_RESULT='{"requested":false,"user":null,"provisioning":null,"assessment":null,"blockers":[]}'
     local reboot=false needs_change=false changed=false status=planned
     local permissive_allowed=false permissive_used=false
     local -a profile=() missing=() required=()
@@ -304,6 +411,15 @@ setup_main() {
             --allow-selinux-permissive)
                 [[ $permissive_allowed == false ]] || die 'Pass --allow-selinux-permissive once.'
                 permissive_allowed=true ;;
+            --require-nested-cli)
+                [[ $require_nested == false ]] || die 'Pass --require-nested-cli once.'
+                require_nested=true ;;
+            --kvm-user)
+                [[ $# -ge 2 && -n $2 && -z $kvm_user ]] || die 'Pass --kvm-user once with a local account name.'
+                kvm_user=$2; shift ;;
+            --verify-default-kernel)
+                [[ $verify_kernel == false ]] || die 'Pass --verify-default-kernel once.'
+                verify_kernel=true ;;
             --aws-cli-fixtures)
                 [[ $# -ge 2 && -n $2 && -z $fixtures ]] || die 'Supply one fixture directory.'
                 fixtures=$2; shift ;;
@@ -321,6 +437,12 @@ setup_main() {
     fi
     if [[ $operation == apply ]]; then
         setup_is_root || die '--apply requires root.'
+    fi
+    if [[ -n $kvm_user ]]; then
+        kvm_setup_validate_user "$kvm_user"
+        require_nested=true
+        # The username is restricted to a safe local account identifier before jq is installed.
+        printf -v KVM_RESULT '{"requested":true,"user":"%s","provisioning":null,"assessment":null,"blockers":[]}' "$kvm_user"
     fi
 
     HOST_PROFILE=$(host_profile_path "$profile_id") || exit 1
@@ -362,6 +484,7 @@ setup_main() {
     if [[ $configured != enforcing && $permissive_used == false ]]; then needs_change=true; fi
 
     if [[ $operation == apply ]]; then
+        if [[ $verify_kernel == true ]]; then setup_check_default_kernel; fi
         if ! command -v jq >/dev/null; then
             "$manager" -y install -- jq >&2 || die 'Cannot install jq for host setup.'
             command -v jq >/dev/null || die 'jq is still unavailable.'
@@ -379,20 +502,37 @@ setup_main() {
         done
         # The official ISO acquisition route needs HTTPS and signature verification.
         setup_install_command_providers "$manager" curl gpg
-        aws_source=$(setup_apply_aws_cli "$manager" "$strategy" "$package" "$alternate" "$fixtures") || exit 1
+        cli_selection=$(setup_apply_aws_cli "$manager" "$strategy" "$package" "$alternate" "$fixtures" "$require_nested") || exit 1
+        read -r aws_source nested_model <<<"$cli_selection"
         if [[ $needs_change == true ]]; then
             [[ $(setup_configured_mode "$config") == "$configured" ]] || die 'SELinux configuration changed during setup. Retry.'
             setup_persist_enforcing "$config" || exit 1
             configured=enforcing needs_change=false changed=true
         fi
+        if [[ $verify_kernel == true ]]; then
+            setup_check_default_kernel
+            kernel_verified=true
+        fi
         status=ready
         if [[ $reboot == true ]]; then
             status='reboot-required'
             printf '%s\n' 'Host setup: restart the host, then run host-check as the build user.' >&2
+            if [[ -n $kvm_user ]]; then
+                KVM_RESULT=$(jq -c '.blockers=["kvm-reapply-after-reboot"]' <<< "$KVM_RESULT")
+                printf '%s\n' 'Host setup: KVM qualification pending. Reapply with --kvm-user after reboot.' >&2
+            fi
+        elif [[ -n $kvm_user ]]; then
+            setup_install_command_providers "$manager" runuser modprobe usermod awk
+            if ! setup_evaluate_kvm "$kvm_user" "$profile_id" "$permissive_allowed"; then
+                status='kvm-failed'
+                printf '%s\n' 'Host setup: nested KVM qualification failed. Inspect nested_kvm and stderr before building.' >&2
+            fi
         fi
     fi
     setup_report "$operation" "$status" "$profile_id" "$manager" "$packages" "$strategy" "$package" "$aws_source" \
-        "$runtime" "$configured" "$needs_change" "$changed" "$reboot" "$permissive_allowed" "$permissive_used"
+        "$runtime" "$configured" "$needs_change" "$changed" "$reboot" "$permissive_allowed" "$permissive_used" \
+        "$require_nested" "$nested_model" "$verify_kernel" "$kernel_verified" "$KVM_RESULT"
+    [[ $status != kvm-failed ]]
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

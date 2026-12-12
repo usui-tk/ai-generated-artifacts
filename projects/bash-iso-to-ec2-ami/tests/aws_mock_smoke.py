@@ -53,10 +53,13 @@ elif operation == 'describe-instances':
     result = {'Reservations': [{'OwnerId': account, 'Instances': [{
         'InstanceId': instance, 'ImageId': image, 'SubnetId': subnet, 'InstanceType': 'm8i.large',
         'State': {'Name': 'running'}, 'IamInstanceProfile': {'Arn': profile},
+        'CurrentInstanceBootMode': 'legacy-bios' if scenario == 'wrong-boot' else 'uefi',
         'MetadataOptions': {'HttpTokens': 'required', 'HttpEndpoint': 'enabled', 'HttpPutResponseHopLimit': 1},
         'SecurityGroups': [{'GroupId': group}],
         'Tags': [{'Key': 'BuildRunId', 'Value': 'testrun'}, {'Key': 'Purpose', 'Value': 'iso-ami-smoke'},
                  {'Key': 'SmokeSlot', 'Value': item['slot']}]}]}]}
+    if scenario == 'missing-boot':
+        del result['Reservations'][0]['Instances'][0]['CurrentInstanceBootMode']
 elif operation == 'describe-instance-status':
     result = {'InstanceStatuses': [{'InstanceId': option('--instance-ids'), 'InstanceStatus': {'Status': 'ok'},
                                     'SystemStatus': {'Status': 'ok'}, 'AttachedEbsStatus': {'Status': 'ok'}}]}
@@ -82,6 +85,9 @@ elif operation == 'send-command':
     nonce = script.splitlines()[0].removeprefix('probe_nonce=')
     assert re.fullmatch('[0-9a-f]{64}', nonce)
     assert 'systemctl is-active' in script and 'lsblk ' in script and '/sys/class/net/' in script
+    assert 'findmnt -nr -o MAJ:MIN --target /' in script
+    assert 'cloud-init status --wait' in script and 'aws --version' in script and 'os_value VERSION_ID' in script
+    assert 'ISOAMI_PROBE_V2' in script
     assert 'http://169.254.169.254/latest/meta-data/instance-id' in script and '/iam/security-credentials' not in script
     marker = option('--comment')
     assert marker == 'iso-ami-smoke-' + nonce
@@ -111,9 +117,17 @@ elif operation == 'get-command-invocation':
         nonce = '0' * 64
     imds_instance = 'i-fffffffffffffffff' if scenario == 'wrong-imds-instance' else instance
     probe_version = updated_version if scenario == 'approved-update' else version
+    os_id = 'ol' if scenario == 'wrong-os' else 'azurelinux'
+    os_release = '3.0' if scenario == 'wrong-release' else '4.0'
+    cli = '2.21.8' if scenario == 'wrong-cli' else '2.33.0'
+    cloud = 'disabled' if scenario == 'wrong-cloud' else 'done'
+    record_line = f'{nonce} uefi {driver} {kernel} {probe_version} {slot:08x}-0000-0000-0000-000000000000 {imds_instance}'
+    reply = f'ISOAMI_PROBE_V2 {record_line} {os_id} {os_release} {cli} {cloud}\n'
+    if scenario == 'legacy-probe':
+        reply = f'ISOAMI_PROBE_V1 {record_line}\n'
     result = {'CommandId': command, 'InstanceId': instance, 'Status': 'Success', 'ResponseCode': 0,
               'Comment': record['Comment'], 'DocumentName': 'AWS-RunShellScript',
-              'StandardOutputContent': f'ISOAMI_PROBE_V1 {nonce} uefi {driver} {kernel} {probe_version} {slot:08x}-0000-0000-0000-000000000000 {imds_instance}\n'}
+              'StandardOutputContent': reply}
 else:
     reject(f'unexpected mocked operation: {operation}')
 state_file.write_text(json.dumps(state))

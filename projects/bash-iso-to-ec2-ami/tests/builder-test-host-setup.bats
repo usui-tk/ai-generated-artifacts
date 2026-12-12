@@ -15,6 +15,7 @@ setup() {
     export SETUP_TEST_PROJECT SETUP_TEST_ROOT SETUP_TEST_OS SETUP_TEST_VERSION SETUP_TEST_ARCH
     export SETUP_TEST_MODE SETUP_TEST_CMDLINE SETUP_TEST_ROOT_USER SETUP_TEST_NEEDS_JQ
     export SETUP_TEST_PACKAGE_FAIL SETUP_TEST_CATALOG SETUP_TEST_NATIVE_FAIL
+    export SETUP_TEST_KVM=success
     SETUP_TEST_PROJECT=$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)
     SETUP_TEST_ROOT=$BATS_TEST_TMPDIR
     SETUP_TEST_OS=amzn
@@ -47,7 +48,7 @@ CONFIG
         grep -qxF -- "$package" "$SETUP_TEST_ROOT/installed-packages"
     '
     local tool
-    for tool in sudo reboot shutdown systemctl setenforce curl aws; do
+    for tool in sudo reboot shutdown systemctl setenforce curl aws runuser usermod modprobe; do
         mock_cmd "$tool" 'exit 97'
     done
     cat > "$SETUP_TEST_ROOT/fixture-driver.sh" <<'DRIVER'
@@ -73,6 +74,41 @@ setup_kernel_cmdline() { printf '%s\n' "$SETUP_TEST_CMDLINE"; }
 setup_selinux_runtime() { printf '%s\n' "$SETUP_TEST_MODE"; }
 setup_restore_selinux_context() { printf 'restorecon %s\n' "$*" >> "$MOCK_LOG"; }
 
+# The module's own suite covers the system calls. Here the setup entry point
+# must delegate to the selected user and propagate the real host-check verdict.
+kvm_setup_validate_user() {
+    printf 'validate-kvm %s\n' "$*" >> "$MOCK_LOG"
+    [[ $# == 1 && ( $1 == cloud-user || $1 == ec2-user ) ]] || die 'Invalid simulated KVM user.'
+}
+kvm_setup_prepare() {
+    printf 'provision-kvm %s\n' "$*" >> "$MOCK_LOG"
+    grep -qxF qemu-kvm "$SETUP_TEST_ROOT/installed-packages" || die 'KVM provisioned before the required RPMs.'
+    [[ $SETUP_TEST_KVM != provision-failed ]] || return 1
+    jq -cn --arg user "$1" '{user:$user,uid:1001,module:"kvm_intel",module_loaded_by_setup:true,
+        group_added:true,relogin_required:true,device_access:true}'
+}
+kvm_as_user() {
+    printf 'delegate-kvm %s\n' "$*" >> "$MOCK_LOG"
+    [[ $2 == "$SETUP_TEST_PROJECT/build-iso-to-ec2-ami.sh" && $3 == host-check && $4 == --host-profile ]] || return 94
+    local report
+    report=$(jq -cn --arg profile "$5" '{profile_id:$profile,ready:true,blockers:[],
+        nested_kvm:{passed:true,uid:1001,runtime:{passed:true,kvm_enabled:true,nvme_read_bytes:4096},
+        ec2:{verified:true,nested_virtualization:"enabled"}}}')
+    case "$SETUP_TEST_KVM" in
+        success) printf '%s\n' "$report" ;;
+        failed) jq '.ready=false | .blockers=["kvm-device-unavailable"] | .nested_kvm.passed=false' <<< "$report"; return 1 ;;
+        malformed) echo 'not-json' ;;
+        duplicate) printf '%s\n' "$report" "$report" ;;
+        wrong-uid) jq '.nested_kvm.uid=1002' <<< "$report" ;;
+        wrong-profile) jq '.profile_id="rhel/10"' <<< "$report" ;;
+        no-nvme) jq '.nested_kvm.runtime.nvme_read_bytes=0' <<< "$report" ;;
+        no-kvm) jq '.nested_kvm.runtime.kvm_enabled=false' <<< "$report" ;;
+        no-ec2) jq 'del(.nested_kvm.ec2)' <<< "$report" ;;
+        nonzero) printf '%s\n' "$report"; return 97 ;;
+        *) return 95 ;;
+    esac
+}
+
 command() {
     if [[ $# -eq 2 && $1 == -v && $2 == jq && $SETUP_TEST_NEEDS_JQ == true ]] &&
        ! grep -qxF jq "$SETUP_TEST_ROOT/installed-packages"; then
@@ -86,11 +122,12 @@ aws_cli_native_probe() {
     if [[ $SETUP_TEST_NATIVE_FAIL == false ]] && grep -qxF -- "$1" "$SETUP_TEST_ROOT/installed-packages"; then
         ready=true
     fi
-    jq -cn --argjson ready "$ready" '{ready:$ready}'
+    jq -cn --argjson ready "$ready" --arg path "$SETUP_TEST_ROOT/native-cli" \
+        '{ready:$ready,resolved_path:$path}'
 }
 aws_cli_zip_probe() {
     [[ -f $SETUP_TEST_ROOT/zip-verified ]] || return 1
-    printf '%s\n' '{"ready":true}'
+    jq -cn --arg path "$SETUP_TEST_ROOT/zip-cli" '{ready:true,resolved_path:$path}'
 }
 setup_install_zip() {
     printf 'signed-zip %s\n' "$*" >> "$MOCK_LOG"
@@ -104,7 +141,7 @@ DRIVER
 
 teardown() {
     local tool
-    for tool in sudo reboot shutdown systemctl setenforce curl aws; do
+    for tool in sudo reboot shutdown systemctl setenforce curl aws runuser usermod modprobe; do
         if grep -Eq "^${tool}([[:space:]]|$)" "$MOCK_LOG"; then
             printf 'Unexpected host action: %s\n' "$tool" >&2
             return 1
@@ -124,6 +161,15 @@ create_package_manager_mock() {
                     [[ $SETUP_TEST_PACKAGE_FAIL == false ]] || exit 93
                     printf "%s\n" "$@" >> "$SETUP_TEST_ROOT/installed-packages"
                     printf "%s\n" "Simulated DNF transaction"
+                    exit 0
+                    ;;
+                upgrade)
+                    [[ $SETUP_TEST_PACKAGE_FAIL == false ]] || exit 93
+                    [[ $# == 3 && $2 == -- && ( $3 == awscli2 || $3 == awscli-2 ) ]] || exit 95
+                    if [[ -f $SETUP_TEST_ROOT/upgraded.json ]]; then
+                        cp -- "$SETUP_TEST_ROOT/upgraded.json" "$SETUP_TEST_ROOT/native-cli.json"
+                    fi
+                    printf "%s\n" "Simulated targeted upgrade"
                     exit 0
                     ;;
                 repoquery)
@@ -159,7 +205,7 @@ select_rhel_host() {
 }
 
 assert_no_package_changes() {
-    assert_no_mock_calls '^(dnf|dnf5).* (install|repoquery) |^signed-zip |^restorecon ' || return 1
+    assert_no_mock_calls '^(dnf|dnf5).* (install|repoquery|upgrade) |^signed-zip |^restorecon ' || return 1
     [[ ! -s $SETUP_TEST_ROOT/installed-packages ]]
 }
 
@@ -481,4 +527,230 @@ function test_setup_hard_fails_catalog_or_native_verification_failure { #@test
     run_setup --host-profile rhel/10 --apply --aws-cli-fixtures "$AWS_FIXTURES"
     [[ $status -ne 0 && -n $stderr ]]
     assert_no_mock_calls '^signed-zip '
+}
+
+# Synthetic skeletons exercise offline argument handling, not actual EC2 calls.
+setup_model_fixtures() {
+    select_rhel_host
+    SETUP_TEST_OS=ol
+    SETUP_TEST_VERSION=10.3
+    local cli
+    for cli in "$SETUP_TEST_ROOT"/{native,zip}-cli; do
+        cat > "$cli" <<'MODEL'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$*" == '--no-cli-pager --no-sign-request --region us-east-1 ec2 run-instances --generate-cli-skeleton input' ]]
+[[ $AWS_EC2_METADATA_DISABLED == true && $AWS_SHARED_CREDENTIALS_FILE == /dev/null ]]
+[[ $AWS_CONFIG_FILE == /dev/null && -z ${AWS_ACCESS_KEY_ID:-} && -z ${AWS_PROFILE:-} ]]
+printf '%s\n' "${0##*/}" >> "${0%/*}/calls"
+cat -- "$0.json"
+MODEL
+        chmod +x "$cli"
+    done
+    printf '%s\n' '{"ImageId":"","CpuOptions":{"CoreCount":0}}' > "$SETUP_TEST_ROOT/native-cli.json"
+    printf '%s\n' '{"ImageId":"","CpuOptions":{"CoreCount":0,"NestedVirtualization":"enabled"}}' \
+        > "$SETUP_TEST_ROOT/zip-cli.json"
+    export AWS_ACCESS_KEY_ID=fixture AWS_PROFILE=fixture
+}
+
+run_nested_setup() {
+    run_setup --apply --host-profile oracle-linux/10 --require-nested-cli --aws-cli-fixtures "$AWS_FIXTURES"
+}
+
+function test_setup_nested_model_opt_in_and_read_only_plan { #@test
+    setup_model_fixtures
+    SETUP_TEST_NEEDS_JQ=true
+    run_setup --host-profile oracle-linux/10 --plan --require-nested-cli
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.require_nested_cli and .aws_cli.nested_model=="not-checked"' <<< "$output"
+    run_setup --host-profile oracle-linux/10 --apply --require-nested-cli --require-nested-cli
+    [[ $status -ne 0 && $stderr == *'Pass --require-nested-cli once.'* ]]
+    assert_no_package_changes
+    run_setup --host-profile oracle-linux/10 --apply
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.require_nested_cli==false and .aws_cli.nested_model=="not-checked"' <<< "$output"
+    assert_no_mock_calls '^(native-cli|zip-cli|signed-zip)| upgrade '
+}
+
+function test_setup_privileged_grub_check_rejects_wrong_default_before_packages_and_rechecks_after { #@test
+    setup_model_fixtures
+    local -a args=(--host-profile oracle-linux/10 --verify-default-kernel)
+    # shellcheck disable=SC2016
+    mock_cmd grubby '
+        [[ $* == --default-kernel ]] || exit 1
+        printf "%s\n" "/boot/vmlinuz-$(cat "$SETUP_TEST_ROOT/saved")"
+    '
+    run_setup --plan "${args[@]}"
+    [[ $status -eq 0 ]]
+    jq -e '.verify_default_kernel and .default_kernel_verified==null' <<< "$output"
+    assert_no_mock_calls '^grubby '
+    run_setup --apply "${args[@]}" --verify-default-kernel
+    [[ $status -ne 0 && $stderr == *'Pass --verify-default-kernel once.'* ]]
+    echo different > "$SETUP_TEST_ROOT/saved"
+    run_setup --apply "${args[@]}"
+    [[ $status -ne 0 && $stderr == *'does not match the running kernel'* ]]
+    assert_no_package_changes
+    uname -r > "$SETUP_TEST_ROOT/saved"
+    run_setup --apply "${args[@]}"
+    [[ $status -eq 0 ]]
+    jq -e '.verify_default_kernel and .default_kernel_verified and .status=="ready"' <<< "$output"
+    [[ $(grep -cxF 'grubby --default-kernel' "$MOCK_LOG") == 3 ]]
+}
+
+function test_setup_nested_model_upgrades_only_cli_and_reuses_capable_rpm { #@test
+    setup_model_fixtures
+    cp -- "$SETUP_TEST_ROOT/zip-cli.json" "$SETUP_TEST_ROOT/upgraded.json"
+    run_nested_setup
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.verified_source=="native-rpm-verified" and
+        .aws_cli.nested_model=="native-rpm-verified"' <<< "$output"
+    [[ $(grep -cx native-cli "$MOCK_LOG") == 2 ]]
+    grep -Eq '^dnf .* upgrade -- awscli2$' "$MOCK_LOG"
+    assert_no_mock_calls '^signed-zip |^zip-cli'
+    : > "$MOCK_LOG"
+    run_nested_setup
+    [[ $status -eq 0 ]]
+    [[ $(grep -cx native-cli "$MOCK_LOG") == 1 ]]
+    assert_no_mock_calls '^signed-zip |^zip-cli| upgrade | install '
+}
+
+function test_setup_nested_model_keeps_native_rpm_and_installs_side_by_side { #@test
+    setup_model_fixtures
+    run_nested_setup
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.verified_source=="native-rpm-verified" and
+        .aws_cli.nested_model=="official-zip-verified"' <<< "$output"
+    grep -xF awscli2 "$SETUP_TEST_ROOT/installed-packages"
+    grep -xF "signed-zip $AWS_FIXTURES" "$MOCK_LOG"
+    grep -xF zip-cli "$MOCK_LOG"
+    : > "$MOCK_LOG"
+    run_nested_setup
+    [[ $status -eq 0 ]]
+    grep -xF zip-cli "$MOCK_LOG"
+    assert_no_mock_calls '^signed-zip '
+}
+
+function test_setup_nested_model_rejects_bad_probe_and_upgrade_failure { #@test
+    setup_model_fixtures
+    run_setup --host-profile oracle-linux/10 --apply
+    [[ $status -eq 0 ]]
+    SETUP_TEST_PACKAGE_FAIL=true
+    run_nested_setup
+    [[ $status -ne 0 && $stderr == *'upgrade'* && -z $output ]]
+    SETUP_TEST_PACKAGE_FAIL=false
+    : > "$MOCK_LOG"
+    printf '%s\n' '{}' > "$SETUP_TEST_ROOT/native-cli.json"
+    run_nested_setup
+    [[ $status -ne 0 && $stderr == *'model'* && -z $output ]]
+    rm -- "$SETUP_TEST_ROOT/native-cli.json"
+    run_nested_setup
+    [[ $status -ne 0 && -z $output ]]
+    SETUP_TEST_NATIVE_FAIL=true
+    run_nested_setup
+    [[ $status -ne 0 && $stderr == *'verification'* && -z $output ]]
+    assert_no_mock_calls '^signed-zip | upgrade '
+}
+
+function test_setup_nested_model_requires_support_from_signed_zip { #@test
+    setup_model_fixtures
+    SETUP_TEST_CATALOG=absent
+    cp -- "$SETUP_TEST_ROOT/native-cli.json" "$SETUP_TEST_ROOT/zip-cli.json"
+    run_nested_setup
+    [[ $status -ne 0 && $stderr == *'NestedVirtualization'* && -z $output ]]
+    grep -xF "signed-zip $AWS_FIXTURES" "$MOCK_LOG"
+    assert_no_mock_calls '^native-cli| upgrade '
+    : > "$MOCK_LOG"
+    printf '%s\n' '{"ImageId":"","CpuOptions":{"NestedVirtualization":"disabled"}}' > "$SETUP_TEST_ROOT/zip-cli.json"
+    run_nested_setup
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.verified_source=="official-zip-verified" and
+        .aws_cli.nested_model=="official-zip-verified"' <<< "$output"
+    assert_no_mock_calls '^native-cli|^signed-zip | upgrade '
+}
+
+function test_setup_kvm_user_plan_is_read_only_without_jq { #@test
+    SETUP_TEST_ROOT_USER=false
+    SETUP_TEST_NEEDS_JQ=true
+    run_setup --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
+    [[ $status -eq 0 ]]
+    jq -es 'length==1 and (.[0] | .status=="planned" and .aws_cli.require_nested_cli
+        and .nested_kvm.requested and .nested_kvm.user=="ec2-user"
+        and .nested_kvm.provisioning==null and .nested_kvm.assessment==null)' <<< "$output"
+    grep -qxF 'validate-kvm ec2-user' "$MOCK_LOG"
+    assert_no_package_changes
+    assert_no_mock_calls '^(provision-kvm|delegate-kvm|native-cli|zip-cli)'
+}
+
+function test_setup_kvm_user_rejects_invalid_or_duplicate_before_changes { #@test
+    local -a args=(--host-profile amazon-linux/2023 --apply)
+    run_setup "${args[@]}" --kvm-user
+    [[ $status -ne 0 && -n $stderr ]]
+    run_setup "${args[@]}" --kvm-user ec2-user --kvm-user cloud-user
+    [[ $status -ne 0 && -n $stderr ]]
+    run_setup "${args[@]}" --kvm-user missing-user
+    [[ $status -ne 0 && -n $stderr ]]
+    grep -qxF 'validate-kvm missing-user' "$MOCK_LOG"
+    assert_no_package_changes
+    assert_no_mock_calls '^(provision-kvm|delegate-kvm)'
+}
+
+function test_setup_kvm_user_is_opt_in_and_waits_for_reboot { #@test
+    setup_model_fixtures
+    cp -- "$SETUP_TEST_ROOT/zip-cli.json" "$SETUP_TEST_ROOT/native-cli.json"
+    run_setup --host-profile oracle-linux/10 --apply --require-nested-cli
+    [[ $status -eq 0 ]]
+    assert_no_mock_calls '^(validate-kvm|provision-kvm|delegate-kvm)'
+    SETUP_TEST_MODE=Permissive
+    run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user
+    [[ $status -eq 0 ]]
+    jq -e '.status=="reboot-required" and .selinux.reboot_required
+        and .nested_kvm.requested and .nested_kvm.assessment==null' <<< "$output"
+    assert_no_mock_calls '^delegate-kvm '
+}
+
+function test_setup_kvm_user_delegates_as_each_builder_with_its_selinux_policy { #@test
+    setup_model_fixtures
+    cp -- "$SETUP_TEST_ROOT/zip-cli.json" "$SETUP_TEST_ROOT/native-cli.json"
+    local profile user
+    local -a extra=()
+    for profile in oracle-linux/10 amazon-linux/2023; do
+        if [[ $profile == oracle-linux/10 ]]; then
+            user=cloud-user
+        else
+            SETUP_TEST_MODE=Permissive SETUP_TEST_OS=amzn SETUP_TEST_VERSION=2023
+            sed -i 's/SELINUX=enforcing/SELINUX=permissive/' "$SELINUX_CONFIG"
+            user=ec2-user
+            extra=(--allow-selinux-permissive)
+        fi
+        : > "$MOCK_LOG"
+        run_setup --host-profile "$profile" --apply --kvm-user "$user" "${extra[@]}"
+        [[ $status -eq 0 ]]
+        jq -es --arg user "$user" 'length==1 and (.[0] | .status=="ready" and .aws_cli.require_nested_cli
+            and .aws_cli.nested_model=="native-rpm-verified" and .nested_kvm.requested
+            and .nested_kvm.user==$user and .nested_kvm.provisioning.user==$user
+            and .nested_kvm.provisioning.relogin_required and .nested_kvm.assessment.passed
+            and .nested_kvm.assessment.uid==.nested_kvm.provisioning.uid
+            and .nested_kvm.assessment.ec2.verified and .nested_kvm.assessment.runtime.passed)' <<< "$output"
+        grep -qxF "provision-kvm $user" "$MOCK_LOG"
+        grep -qxF "delegate-kvm $user $SETUP_TEST_PROJECT/build-iso-to-ec2-ami.sh host-check --host-profile $profile --verify-nested-kvm${extra[*]:+ ${extra[*]}}" "$MOCK_LOG"
+    done
+}
+
+function test_setup_kvm_user_rejects_failed_inconsistent_or_unreadable_checks { #@test
+    setup_model_fixtures
+    cp -- "$SETUP_TEST_ROOT/zip-cli.json" "$SETUP_TEST_ROOT/native-cli.json"
+    SETUP_TEST_KVM=provision-failed
+    run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user
+    [[ $status -ne 0 ]]
+    jq -e '.status=="kvm-failed" and .nested_kvm.blockers==["kvm-provisioning-failed"]' <<< "$output"
+    assert_no_mock_calls '^delegate-kvm '
+    for SETUP_TEST_KVM in failed malformed duplicate wrong-uid wrong-profile nonzero no-nvme no-kvm no-ec2; do
+        run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user
+        if [[ $status -eq 0 ]] || ! jq -es 'length==1 and .[0].status=="kvm-failed"' <<< "$output"; then
+            printf 'Expected kvm-failed for %s, rc=%d, stdout=%s, stderr=%s\n' \
+                "$SETUP_TEST_KVM" "$status" "$output" "$stderr" >&2
+            return 1
+        fi
+    done
+    [[ $(grep -c '^delegate-kvm ' "$MOCK_LOG") == 9 ]]
 }

@@ -105,6 +105,7 @@ build_verify_guest() (
 )
 
 build_finalize_artifact() {
+    record_phase guest-verification
     local evidence_seal=''
     if [[ ! -e $MANIFEST && ! -e $AWS_STATE && ! -e $RUN_DIR/image.vmdk && ! -e $GUEST_EVIDENCE ]]; then
         build_verify_guest
@@ -118,6 +119,7 @@ build_finalize_artifact() {
         verify_guest_readiness "$GUEST_EVIDENCE"
         # The export backend accepts no arguments and reads inputs from the run.
         # shellcheck disable=SC2119
+        record_phase export
         disk_export >&2
         seal_guest_evidence
     fi
@@ -143,15 +145,15 @@ build_local_result() {
 }
 
 build_publish() {
+    record_phase publish
     aws_publish >&2
-    jq -e --arg run "$RUN_ID" --arg profile "$PROFILE_ID" --arg dir "$RUN_DIR" \
-        --arg path "$RUN_DIR/image.vmdk" '
-        select(.run_id == $run and .ami_available == true
-               and (.ami_id | type == "string" and test("^ami-[a-f0-9]+$"))
-               and (.snapshot_id | type == "string" and test("^snap-[a-f0-9]+$")))
-        | {run_id,profile_id:$profile,run_dir:$dir,ami_id,ami_name,ami_available,
-           snapshot_id,account_id,region,artifact_path:$path}
-    ' "$AWS_STATE" || die "AWS did not record an available private AMI."
+    if [[ $WITH_SMOKE == true ]]; then
+        record_phase smoke
+        aws_smoke >&2
+        jq -e '.smoke_status=="guest-probe-ok"' "$AWS_STATE" >/dev/null ||
+            die "The requested guest smoke check is incomplete."
+    fi
+    published_result
 }
 
 build_run() {
@@ -199,7 +201,6 @@ build_run() {
         # shellcheck disable=SC2034
         BUILD_REPO_NETWORK=$(disk_repository_backend)
     fi
-    verify_iso_input
     for path in "$build_state" "$MANIFEST" "$AWS_STATE" "$GUEST_EVIDENCE" \
         "$RUN_DIR/image.vmdk" "$RUN_DIR/image.vmdk.sha256"; do
         [[ ! -L $path ]] || die "Unsafe automation state path: $path"
@@ -225,22 +226,38 @@ build_run() {
             if [[ $phase == installed ]]; then ensure_unsealed; fi ;;
     esac
 
-    if [[ $BUILD_ONLY == false && ! -f $AWS_STATE ]]; then
-        AWS_DISK_BOOT="$BOOT_MODE" aws_config_read --preflight >&2
-        aws_verify_bucket >&2
+    if [[ $BUILD_ONLY == false ]]; then
+        if [[ $EC2_PRESET == true ]]; then
+            check_ec2_origin
+        elif [[ $WITH_SMOKE == true || ! -f $AWS_STATE ]]; then
+            AWS_DISK_BOOT="$BOOT_MODE" aws_config_read --preflight >&2
+        fi
+        if [[ $WITH_SMOKE == true ]]; then aws_smoke_preflight >&2; fi
+        if [[ ! -f $AWS_STATE ]]; then aws_verify_bucket >&2; fi
     fi
+    record_phase media
+    if [[ $FETCH_ISO == true ]]; then
+        # shellcheck source=lib/build-presets.sh
+        source "$TOOL_ROOT/lib/build-presets.sh"
+        build_fetch_iso >&2
+    fi
+    verify_iso_input
     if [[ $phase != prepared ]]; then
+        record_phase guest-kit
         build_guest_kit >&2
         if [[ $phase == pending ]]; then
+            record_phase install
             build_checkpoint_write pending
             build_install
         fi
         recorded=$(jq -er .disk_sha256 "$build_state")
+        record_phase prepare
         build_prepare "$recorded"
     fi
     build_finalize_artifact
     if [[ $BUILD_ONLY == true ]]; then
-        build_local_result
+        build_local_result | state_write "$RUN_DIR/result.json"
+        cat "$RUN_DIR/result.json"
     else
         build_publish
     fi

@@ -2,6 +2,14 @@
 
 The builder uses the operator's AWS CLI credential chain in the configured account and Region. The VM Import/Export role is a service role. The smoke instance profile supplies the guest's Systems Manager identity. Configure these identities for their respective operations. `--build-only` requires no AWS caller permissions. [VM Import/Export permissions](https://docs.aws.amazon.com/vm-import/latest/userguide/required-permissions.html)
 
+## EC2 preset permissions
+
+During host preparation, `--kvm-user` runs the check under the designated local account with explicit file-based credentials disabled. Attach an instance profile permitting `ec2:DescribeInstances` and ensure IMDSv2, STS and the EC2 endpoint are reachable. The live host-only assessment reads identity and instance metadata only. It does not use the S3 bucket or require `RunInstances`, VM Import, SSM Run Command or image mutation permissions. The later build requires its full caller policy. `--require-nested-cli` alone checks only the local model.
+
+Each preset runs on an already provisioned EC2 builder. Add `ec2:DescribeInstances` and `ec2:DescribeImageAttribute` in the deployment Region to the read-only EC2 statement below. Both builders also require `ec2:DescribeImages`. The first two actions are optional for an ordinary configuration that only publishes. For preset runs, a private image must have an empty `launchPermission` list. The second builder also reads the first image's attributes. Grant access to both images where resource-level scoping applies. [EC2 DescribeImageAttribute](https://docs.aws.amazon.com/cli/latest/reference/ec2/describe-image-attribute.html)
+
+Launching the second builder is an infrastructure operation. The provisioning principal must be able to pass its build role to EC2. The SSM smoke role should have managed-node permissions only. The second builder needs its own publishing authority. No builder credentials are embedded in the image. Track the manually provisioned builder and its volumes separately from the recorded smoke instances. Keep the first AMI and its snapshot through the second build and any retries.
+
 ## Publish and abort-upload
 
 Replace `PARTITION`, `REGION`, `ACCOUNT`, `BUCKET`, `PREFIX`, `RUN`, and `IMPORT_ROLE` in the example. Use the configured S3 prefix without a trailing slash. The default prefix is `iso-to-ec2-ami`. The example restricts object writes to one run in a dedicated input bucket. Bucket-level `ListBucket` is needed for the first `HeadObject` to distinguish a missing object from access denial. `GetCallerIdentity` has no IAM allow requirement. [S3 HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) [STS GetCallerIdentity](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html)
@@ -23,7 +31,8 @@ Replace `PARTITION`, `REGION`, `ACCOUNT`, `BUCKET`, `PREFIX`, `RUN`, and `IMPORT
     },
     {
       "Effect": "Allow",
-      "Action": ["ec2:DescribeImportSnapshotTasks", "ec2:DescribeSnapshots", "ec2:DescribeImages"],
+      "Action": ["ec2:DescribeImportSnapshotTasks", "ec2:DescribeSnapshots", "ec2:DescribeImages",
+                 "ec2:DescribeInstances", "ec2:DescribeImageAttribute"],
       "Resource": "*",
       "Condition": {"StringEquals": {"aws:RequestedRegion": "REGION"}}
     },
