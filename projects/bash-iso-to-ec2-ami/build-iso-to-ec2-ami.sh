@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.18.0
+readonly TOOL_VERSION=0.18.1
 
 usage() {
     cat <<'USAGE'
@@ -21,8 +21,8 @@ Usage: ./build-iso-to-ec2-ami.sh COMMAND --config FILE [OPTIONS]
          --account-id ACCOUNT --region REGION --bucket BUCKET [PRESET OPTIONS]
 
   presets                      List EC2 host-to-guest presets and their requirements
-  al2023-ol10                  Requires --allow-selinux-permissive on a Permissive AL2023 host
-  ol10-azure4                  Requires --parent-ami-id ID --parent-run-id ID on the Enforcing host
+  Use --allow-selinux-permissive only where the selected preset permits it.
+  A parent-bound preset requires --parent-ami-id ID --parent-run-id ID.
   Presets fetch verified media, check the actual EC2 host, and publish a private AMI.
   Optional: --role-name ROLE --prefix PREFIX --kms-key-id KEY
   Optional --smoke requires --smoke-subnet-id ID --smoke-security-group-id ID

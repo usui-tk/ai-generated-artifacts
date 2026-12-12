@@ -16,7 +16,7 @@ setup() {
 
 function test_help { #@test
     run --separate-stderr builder_execute bash "$CLI" --help
-    [[ $status -eq 0 ]]
+    [[ $status -eq 0 && $output == *presets* && $output != *al2023-ol10* && $output != *ol10-azure4* ]]
 }
 
 function test_unknown_command { #@test
@@ -98,10 +98,10 @@ function test_host_plans_are_read_only_and_distro_specific { #@test
         [[ $profile != */2027 ]] || state=preview
         run --separate-stderr builder_execute bash "$CLI" host-plan --host-profile "$profile"
         [[ $status -eq 0 ]]
-        jq -e --arg profile "$profile" --arg state "$state" '
+        jq -e --arg profile "$profile" --arg state "$state" --arg mock_qemu "$ROOT/bin/qemu-system-x86_64" '
             .profile as $host | .provision as $provision | $provision.rpm_install_argv as $install |
             $provision.aws_cli as $aws |
-            $host.id == $profile and $host.status == $state and
+            $host.id == $profile and $host.status == $state and $host.paths.qemu_system == [$mock_qemu] and
             $install[:4] == ["sudo", $host.package_manager, "install", "--"] and
             (if $aws.strategy == "native-awscli2" then
                 ([$install[] | select(. == $aws.package)] | length) == 1
@@ -579,4 +579,24 @@ function test_host_check_reports_actual_repository_network_support { #@test
     [[ $status != 0 && $status != 124 ]]
     jq -e '.ready == false and (.blockers | index("qemu-repository-network-unavailable")) and
         (.network | .inspected and (.qemu_slirp | not) and .repository_backend == null)' <<< "$output"
+}
+
+function test_host_check_rejects_kernel_overrides_even_with_permissive_exception { #@test
+    builder_sandbox_setup
+    export MOCK_SELINUX_MODE=Permissive
+    local boot
+    for boot in 'quiet selinux=0' $'enforcing=0\tquiet' 'quiet noselinux=0 enforcing=01'; do
+        printf '%s\n' "$boot" > "$ROOT/cmdline"
+        run --separate-stderr builder_execute "${SANDBOX[@]}" bash "$CLI" host-check \
+            --host-profile "$HOST_PROFILE_ID" --allow-selinux-permissive
+        if [[ $boot == *noselinux* ]]; then
+            [[ $status == 0 ]]
+            jq -e '.ready and .selinux.permissive_used' <<< "$output"
+        else
+            [[ $status == 1 ]]
+            jq -e '.ready==false and .selinux.permissive_used==false
+                and (.blockers | index("selinux-boot-override")!=null)' <<< "$output"
+        fi
+    done
+    [[ $(builder_calls aws) == '[]' && $(builder_calls qemu-system-x86_64) == '[]' ]]
 }

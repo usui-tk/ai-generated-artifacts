@@ -169,6 +169,11 @@ def profile_fields(profile):
         and list_matches(optional_list(profile, "optional_packages"), package_pattern)
         and (profile["status"] == "unavailable" or packages)
         and selinux.get("required_mode") == "enforcing"
+        and (
+            ("nested_vendor_support" not in profile and "nested_vendor_warning" not in profile)
+            or (matches(profile.get("nested_vendor_support"), r"[a-z0-9]+(-[a-z0-9]+)*")
+                and isinstance(profile.get("nested_vendor_warning"), bool))
+        )
         and list_matches(optional_list(paths, "qemu_system"), path_pattern)
         and list_matches(code, path_pattern)
         and list_matches(variables, path_pattern)
@@ -205,7 +210,7 @@ setup_report() {
     printf '"verify_default_kernel":%s,"default_kernel_verified":%s,' "${18}" "${19}"
     printf '"nested_kvm":%s,' "${20}"
     printf '"aws_cli":{"strategy":"%s","package":"%s","verified_source":"%s",' "$strategy" "$package" "$source"
-    printf '"require_nested_cli":%s,"nested_model":"%s"},' "$require_nested" "$nested_model"
+    printf '"require_nested_cli":%s,"nested_model":"%s","rpm_upgrade_requested":%s},' "$require_nested" "$nested_model" "${21}"
     printf '"selinux":{"runtime_mode":"%s","configured_mode":"%s","required_mode":"Enforcing",' "$runtime" "$configured"
     printf '"configuration_change_required":%s,"configuration_changed":%s,"reboot_required":%s,' \
         "$needs_change" "$changed" "$reboot"
@@ -308,7 +313,7 @@ setup_nested_model() (
 
 setup_apply_aws_cli() {
     local manager=$1 strategy=$2 package=$3 alternate=$4 fixtures=$5 require_nested=$6 decision=0 evidence
-    local source=official-zip-verified nested=not-checked model
+    local source=official-zip-verified nested=not-checked model upgrade=false
     if [[ $strategy == native-awscli2 ]]; then
         if rpm -q -- "$package" >/dev/null 2>&1; then
             decision=0
@@ -323,18 +328,19 @@ setup_apply_aws_cli() {
                 evidence=$(setup_verified_native_cli "$package") || return 1
                 source=native-rpm-verified
                 if [[ $require_nested == false ]]; then
-                    printf '%s %s\n' "$source" "$nested"
+                    printf '%s %s %s\n' "$source" "$nested" "$upgrade"
                     return
                 fi
                 model=$(setup_nested_model "$evidence") || return 1
                 if [[ $model == missing ]]; then
+                    upgrade=true
                     "$manager" -y --refresh --setopt='*.skip_if_unavailable=False' upgrade -- "$package" >&2 ||
                         die 'AWS CLI RPM upgrade failed. Check the enabled repositories before retrying.'
                     evidence=$(setup_verified_native_cli "$package") || return 1
                     model=$(setup_nested_model "$evidence") || return 1
                 fi
                 if [[ $model == ready ]]; then
-                    printf '%s %s\n' "$source" "$source"
+                    printf '%s %s %s\n' "$source" "$source" "$upgrade"
                     return
                 fi
                 [[ $alternate == aws-official-zip ]] ||
@@ -355,7 +361,7 @@ setup_apply_aws_cli() {
         [[ $model == ready ]] || die 'The verified AWS CLI ZIP lacks NestedVirtualization. Review the CLI lock.'
         nested=official-zip-verified
     fi
-    printf '%s %s\n' "$source" "$nested"
+    printf '%s %s %s\n' "$source" "$nested" "$upgrade"
 }
 
 setup_evaluate_kvm() {
@@ -393,7 +399,7 @@ setup_evaluate_kvm() {
 setup_main() {
     local profile_id='' operation='' fixtures='' config runtime configured cmdline os version arch bootstrap
     local manager strategy package alternate packages entry aws_source=not-checked
-    local require_nested=false nested_model=not-checked cli_selection
+    local require_nested=false nested_model=not-checked cli_selection rpm_upgrade_requested=false
     local verify_kernel=false kernel_verified=null
     local kvm_user='' KVM_RESULT='{"requested":false,"user":null,"provisioning":null,"assessment":null,"blockers":[]}'
     local reboot=false needs_change=false changed=false status=planned
@@ -466,9 +472,9 @@ setup_main() {
     configured=$(setup_configured_mode "$config") || exit 1
     runtime=$(setup_selinux_runtime) || die 'Cannot determine the running SELinux mode.'
     cmdline=$(setup_kernel_cmdline) || die 'Cannot read the kernel command line.'
-    case " $cmdline " in
-        *' selinux=0 '*|*' enforcing=0 '*) die 'SELinux is overridden by kernel boot arguments. Review the boot configuration first.' ;;
-    esac
+    if host_selinux_boot_override "$cmdline"; then
+        die 'SELinux is overridden by kernel boot arguments. Review the boot configuration first.'
+    fi
     case "$runtime" in
         Enforcing) ;;
         Permissive)
@@ -503,7 +509,7 @@ setup_main() {
         # The official ISO acquisition route needs HTTPS and signature verification.
         setup_install_command_providers "$manager" curl gpg
         cli_selection=$(setup_apply_aws_cli "$manager" "$strategy" "$package" "$alternate" "$fixtures" "$require_nested") || exit 1
-        read -r aws_source nested_model <<<"$cli_selection"
+        read -r aws_source nested_model rpm_upgrade_requested <<<"$cli_selection"
         if [[ $needs_change == true ]]; then
             [[ $(setup_configured_mode "$config") == "$configured" ]] || die 'SELinux configuration changed during setup. Retry.'
             setup_persist_enforcing "$config" || exit 1
@@ -531,7 +537,7 @@ setup_main() {
     fi
     setup_report "$operation" "$status" "$profile_id" "$manager" "$packages" "$strategy" "$package" "$aws_source" \
         "$runtime" "$configured" "$needs_change" "$changed" "$reboot" "$permissive_allowed" "$permissive_used" \
-        "$require_nested" "$nested_model" "$verify_kernel" "$kernel_verified" "$KVM_RESULT"
+        "$require_nested" "$nested_model" "$verify_kernel" "$kernel_verified" "$KVM_RESULT" "$rpm_upgrade_requested"
     [[ $status != kvm-failed ]]
 }
 

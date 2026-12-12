@@ -77,6 +77,11 @@ function test_kvm_probe_rejects_wrong_reply_id { #@test
     ! grep -Fxq cont "$FIXTURE/commands"
 }
 
+function test_kvm_probe_rejects_previous_integer_reply_id { #@test
+    expect_failure previous-id kvm-qmp-id accelerator
+    [[ $(tail -n 1 "$FIXTURE/commands") == query-kvm ]]
+}
+
 function test_kvm_probe_rejects_malformed_greeting { #@test
     expect_failure malformed kvm-qmp-invalid greeting
 }
@@ -88,6 +93,15 @@ function test_kvm_probe_rejects_qmp_error { #@test
 
 function test_kvm_probe_requires_two_distinct_cpu_indices { #@test
     expect_failure duplicate-cpu kvm-vcpu-mismatch prelaunch
+}
+
+function test_kvm_probe_rejects_running_initial_state { #@test
+    local scenario
+    for scenario in already-running running-flag running-status; do
+        expect_failure "$scenario" kvm-not-paused prelaunch
+        [[ $(tail -n 1 "$FIXTURE/commands") == query-status ]]
+        ! grep -Fxq cont "$FIXTURE/commands"
+    done
 }
 
 function test_kvm_probe_rejects_paused_guest_after_continue { #@test
@@ -108,6 +122,12 @@ function test_kvm_probe_ignores_prior_reads_and_other_disk_activity { #@test
 
 function test_kvm_probe_reports_early_emulator_exit { #@test
     expect_failure dead kvm-qemu-exited greeting
+}
+
+function test_kvm_probe_rejects_nonzero_exit_after_quit { #@test
+    expect_failure failed-exit kvm-qemu-failed shutdown
+    jq -e '.kvm_enabled and .vcpus==2 and .nvme_read_bytes>0' <<< "$output"
+    [[ $(tail -n 1 "$FIXTURE/commands") == quit ]]
 }
 
 function test_kvm_probe_reaps_hung_emulator_and_removes_scratch_data { #@test

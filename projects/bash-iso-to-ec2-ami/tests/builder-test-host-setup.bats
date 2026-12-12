@@ -309,7 +309,7 @@ function test_setup_permissive_option_refuses_inactive_or_overridden_selinux { #
     run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
     [[ $status -ne 0 && $stderr == *'SELinux is not active'* ]]
     SETUP_TEST_MODE=Permissive
-    for SETUP_TEST_CMDLINE in 'ro console=ttyS0 enforcing=0' 'selinux=0'; do
+    for SETUP_TEST_CMDLINE in 'ro console=ttyS0 enforcing=0' 'selinux=0' $'enforcing=0\tquiet' $'quiet\tselinux=0'; do
         run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
         [[ $status -ne 0 && $stderr == *'SELinux is overridden by kernel boot arguments'* ]]
     done
@@ -361,7 +361,7 @@ PROFILES
                 printf 'Expected rejection of %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
                 return 1
             fi
-            if [[ $name == *-trailing-lf ]]; then
+            if [[ $name == *-trailing-lf || $name == vendor-* ]]; then
                 expected_error='Invalid build-host profile:'
                 if [[ $SETUP_TEST_NEEDS_JQ == true ]]; then expected_error='Invalid host setup profile'; fi
                 if [[ $stderr != *"$expected_error"* ]]; then
@@ -395,6 +395,14 @@ missing-native-package|del(.aws_cli.package)
 aws-cli-package-trailing-lf|.aws_cli.package+="\n"
 empty-aws-alternate|.aws_cli.alternate={}
 boolean-aws-alternate|.aws_cli.alternate=false
+vendor-missing-id|.nested_vendor_warning=false
+vendor-missing-warning|.nested_vendor_support="test-vendor"
+vendor-invalid-flag|.nested_vendor_support="test-vendor" | .nested_vendor_warning="false"
+vendor-numeric-flag|.nested_vendor_support="test-vendor" | .nested_vendor_warning=1
+vendor-null-id|.nested_vendor_support=null | .nested_vendor_warning=true
+vendor-type|.nested_vendor_support=["test-vendor"] | .nested_vendor_warning=true
+vendor-empty|.nested_vendor_support="" | .nested_vendor_warning=true
+vendor-id-trailing-lf|.nested_vendor_support="test-vendor\n" | .nested_vendor_warning=true
 multiple-json-values|., .
 MUTATIONS
 }
@@ -471,7 +479,7 @@ function test_setup_refuses_disabled_or_forced_permissive_host { #@test
     run_setup --host-profile amazon-linux/2023 --apply
     [[ $status -ne 0 && -n $stderr ]]
     SETUP_TEST_MODE=Permissive
-    for SETUP_TEST_CMDLINE in 'ro console=ttyS0 enforcing=0' 'selinux=0'; do
+    for SETUP_TEST_CMDLINE in 'ro console=ttyS0 enforcing=0' 'selinux=0' $'enforcing=0\tquiet' $'quiet\tselinux=0'; do
         run_setup --host-profile amazon-linux/2023 --apply
         [[ $status -ne 0 && -n $stderr ]]
     done
@@ -562,13 +570,13 @@ function test_setup_nested_model_opt_in_and_read_only_plan { #@test
     SETUP_TEST_NEEDS_JQ=true
     run_setup --host-profile oracle-linux/10 --plan --require-nested-cli
     [[ $status -eq 0 ]]
-    jq -e '.aws_cli.require_nested_cli and .aws_cli.nested_model=="not-checked"' <<< "$output"
+    jq -e '.aws_cli.require_nested_cli and .aws_cli.nested_model=="not-checked" and .aws_cli.rpm_upgrade_requested==false' <<< "$output"
     run_setup --host-profile oracle-linux/10 --apply --require-nested-cli --require-nested-cli
     [[ $status -ne 0 && $stderr == *'Pass --require-nested-cli once.'* ]]
     assert_no_package_changes
     run_setup --host-profile oracle-linux/10 --apply
     [[ $status -eq 0 ]]
-    jq -e '.aws_cli.require_nested_cli==false and .aws_cli.nested_model=="not-checked"' <<< "$output"
+    jq -e '.aws_cli.require_nested_cli==false and .aws_cli.nested_model=="not-checked" and .aws_cli.rpm_upgrade_requested==false' <<< "$output"
     assert_no_mock_calls '^(native-cli|zip-cli|signed-zip)| upgrade '
 }
 
@@ -603,13 +611,14 @@ function test_setup_nested_model_upgrades_only_cli_and_reuses_capable_rpm { #@te
     run_nested_setup
     [[ $status -eq 0 ]]
     jq -e '.aws_cli.verified_source=="native-rpm-verified" and
-        .aws_cli.nested_model=="native-rpm-verified"' <<< "$output"
+        .aws_cli.rpm_upgrade_requested==true and .aws_cli.nested_model=="native-rpm-verified"' <<< "$output"
     [[ $(grep -cx native-cli "$MOCK_LOG") == 2 ]]
     grep -Eq '^dnf .* upgrade -- awscli2$' "$MOCK_LOG"
     assert_no_mock_calls '^signed-zip |^zip-cli'
     : > "$MOCK_LOG"
     run_nested_setup
     [[ $status -eq 0 ]]
+    jq -e '.aws_cli.rpm_upgrade_requested==false' <<< "$output"
     [[ $(grep -cx native-cli "$MOCK_LOG") == 1 ]]
     assert_no_mock_calls '^signed-zip |^zip-cli| upgrade | install '
 }
@@ -619,7 +628,7 @@ function test_setup_nested_model_keeps_native_rpm_and_installs_side_by_side { #@
     run_nested_setup
     [[ $status -eq 0 ]]
     jq -e '.aws_cli.verified_source=="native-rpm-verified" and
-        .aws_cli.nested_model=="official-zip-verified"' <<< "$output"
+        .aws_cli.rpm_upgrade_requested==true and .aws_cli.nested_model=="official-zip-verified"' <<< "$output"
     grep -xF awscli2 "$SETUP_TEST_ROOT/installed-packages"
     grep -xF "signed-zip $AWS_FIXTURES" "$MOCK_LOG"
     grep -xF zip-cli "$MOCK_LOG"

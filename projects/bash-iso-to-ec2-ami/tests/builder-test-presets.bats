@@ -90,8 +90,6 @@ function test_preset_second_binds_parent_and_smoke_parameters { #@test
 function test_preset_rejects_incomplete_ambiguous_or_wrong_stage_options { #@test
     preset "${FIRST[@]}"
     [[ $status != 0 && $stderr == *'requires --apply'* ]]
-    preset --apply --preset al2023-ol10
-    [[ $status != 0 && $stderr == *'requires --allow-selinux-permissive'* ]]
     preset --apply --preset ol10-azure4 --parent-ami-id ami-abc
     [[ $status != 0 && $stderr == *'--parent-run-id'* ]]
     preset --apply "${SECOND[@]}" --allow-selinux-permissive
@@ -230,4 +228,142 @@ echo '{"schema_version":1,"profile_id":"unrelated/1","status":"downloaded"}'
 SCRIPT
     fetch_preset_media
     [[ $status != 0 && $stderr == *'receipt does not match'* && ! -e $WORK/runs/media-evidence.json ]]
+}
+
+# Use a disposable checkout so even a broken path guard cannot write into the source tree.
+preset_checkout() {
+    local copy="$ROOT/checkout/projects/builder"
+    mkdir -p -- "$ROOT/checkout/.git" "$copy"
+    cp -a -- "$PROJECT"/{build-iso-to-ec2-ami.sh,config,guest,lib,profiles,tools} "$copy/"
+    PROJECT=$(cd -- "$copy" && pwd -P)
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_rejects_checkout_work_root { #@test
+    preset_checkout
+    preset --apply "${FIRST[@]}"
+    [[ $status == 0 && -f $WORK/test-run.json ]]
+    local checkout=${PROJECT%/projects/builder} target
+    for target in "$checkout" "$checkout/sibling" "$PROJECT/output"; do
+        COMMON[1]=$target
+        preset --apply "${FIRST[@]}"
+        [[ $status != 0 && $stderr == *'--work-root outside the project'* ]]
+        [[ ! -e $target/test-run.json ]]
+    done
+    [[ ! -e $checkout/sibling && ! -e $PROJECT/output ]]
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_rejects_readable_existing_config { #@test
+    preset --apply "${FIRST[@]}"
+    [[ $status == 0 ]]
+    local config="$WORK/test-run.json" inode
+    inode=$(stat -c %i -- "$config")
+    cp -- "$config" "$ROOT/original"
+    chmod 0644 -- "$config"
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'Unsafe existing preset configuration'* ]]
+    [[ $(stat -c %i:%a -- "$config") == "$inode:644" ]]
+    cmp -- "$ROOT/original" "$config"
+    [[ $(find "$WORK" -mindepth 1 -printf '%f\n') == test-run.json ]]
+    chmod 0600 -- "$config"
+    preset --apply "${FIRST[@]}"
+    [[ $status == 0 && $(stat -c %i -- "$config") == "$inode" ]]
+}
+
+preset_resume_conflicts() {
+    preset --apply "${FIRST[@]}"
+    [[ $status == 0 ]]
+    local config="$WORK/test-run.json" edit
+    run --separate-stderr bash "$PROJECT/build-iso-to-ec2-ami.sh" status --config "$config"
+    [[ $status == 0 ]]
+    cp -- "$config" "$ROOT/original"
+    for edit in "$@"; do
+        jq "$edit" "$ROOT/original" > "$config"
+        run --separate-stderr bash "$PROJECT/build-iso-to-ec2-ami.sh" status --config "$config"
+        [[ $status != 0 && $stderr == *'conflicts with the selected preset'* ]]
+        [[ ! -e $WORK/runs && ! -e $WORK/media ]]
+    done
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_resume_rejects_selinux_mismatch { #@test
+    preset_resume_conflicts '.allow_selinux_permissive=false' 'del(.allow_selinux_permissive)'
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_resume_rejects_profile_mismatch { #@test
+    preset_resume_conflicts '.profile="azure-linux/4.0"' '.host_profile="oracle-linux/10"'
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_resume_rejects_build_only { #@test
+    preset_checkout
+    # Never enter the real build, even when mutation testing removes this rejection.
+    printf '%s\n' 'build_run() { echo entered-build; }' > "$PROJECT/lib/build.sh"
+    preset --apply "${FIRST[@]}"
+    [[ $status == 0 ]]
+    local cli="$PROJECT/build-iso-to-ec2-ami.sh" config="$WORK/test-run.json"
+    run --separate-stderr bash "$cli" build --config "$config" --apply
+    [[ $status == 0 && $output == entered-build ]]
+    run --separate-stderr bash "$cli" build --config "$config" --apply --build-only
+    [[ $status != 0 && $stderr == *'EC2 presets require publication'* && -z $output ]]
+    [[ ! -e $WORK/runs && ! -e $WORK/media ]]
+}
+
+preset_publish_result() {
+    # Only the child shell evaluates these variables. The writer refuses empty input.
+    # shellcheck disable=SC2016
+    run --separate-stderr bash -euo pipefail -c '
+        source "$1/lib/build-result.sh"
+        RUN_DIR=$2 RUN_ID=test-run PROFILE_ID=oracle-linux/10 CONFIG_PATH=$2/config.json
+        COMMAND=build EC2_PRESET=true WITH_SMOKE=false
+        MANIFEST=$2/artifact.json HOST_EVIDENCE=$2/host.json AWS_STATE=$2/aws-state.json
+        die() { printf "%s\n" "$*" >&2; exit 1; }
+        aws_resource_inventory() { echo "[]"; }
+        state_write() {
+            local json
+            json=$(cat)
+            [[ -n $json ]] || return 1
+            printf "%s\n" "$json" > "$1"
+        }
+        published_result
+    ' test-result "$PROJECT" "$ROOT"
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_result_requires_verified_upload { #@test
+    printf '%s\n' '{"verified":true}' > "$ROOT/ec2-host.json"
+    printf '%s\n' '{"profile_id":"amazon-linux/2023"}' > "$ROOT/host.json"
+    printf '%s\n' '{"sha256":"abc","boot_mode":"uefi"}' > "$ROOT/artifact.json"
+    local edit
+    printf '%s\n' '{"run_id":"test-run","ami_available":true,"upload_verified":true,
+        "ami_id":"ami-123","snapshot_id":"snap-123","disk_sha256":"abc"}' > "$ROOT/verified.json"
+    cp -- "$ROOT/verified.json" "$ROOT/aws-state.json"
+    preset_publish_result
+    [[ $status == 0 && $output == "$(cat "$ROOT/result.json")" ]]
+    jq -e '.success==true and .ami_id=="ami-123" and .snapshot_id=="snap-123"' <<< "$output"
+    rm -- "$ROOT/result.json"
+    for edit in '.upload_verified=false' 'del(.upload_verified)' '.upload_verified="true"' \
+            '.ami_id+="\n"' '.snapshot_id+="\n"'; do
+        jq "$edit" "$ROOT/verified.json" > "$ROOT/aws-state.json"
+        preset_publish_result
+        [[ $status != 0 && $stderr == *'Missing or inconsistent private AMI result'* ]]
+        [[ -z $output && ! -e $ROOT/result.json ]]
+    done
+}
+
+# bats test_tags=regression,builder,preset
+function test_preset_policy_defaults_to_enforcing_and_rejects_second_host_override { #@test
+    preset --apply --preset al2023-ol10
+    [[ $status == 0 ]]
+    jq -e '.ec2_host.mode=="Enforcing" and .allow_selinux_permissive==false' "$WORK/test-run.json"
+    preset --apply "${FIRST[@]}"
+    [[ $status != 0 && $stderr == *'Preset configuration differs'* ]]
+    rm -- "$WORK/test-run.json"
+    preset --apply "${SECOND[@]}"
+    [[ $status == 0 ]]
+    jq '.ec2_host.mode="Permissive" | .allow_selinux_permissive=true' "$WORK/test-run.json" > "$WORK/tampered.json"
+    run --separate-stderr bash "$PROJECT/build-iso-to-ec2-ami.sh" status --config "$WORK/tampered.json"
+    [[ $status != 0 && $stderr == *'conflicts with the selected preset'* ]]
 }

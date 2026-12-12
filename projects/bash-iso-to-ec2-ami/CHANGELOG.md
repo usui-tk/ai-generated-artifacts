@@ -18,6 +18,18 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-12
+
+### Fixed
+
+- Default both EC2 presets to SELinux Enforcing. Permit explicit first-host diagnostics in either enabled mode, retain the observed mode, and reject SELinux boot overrides during ordinary host readiness checks.
+- Read nested KVM advisory policy from validated host profiles. Use the preset catalog for discovery. Reject trailing newlines in preset, publication, smoke and KVM identifiers.
+- Isolate test doubles from installed QEMU and temporary checkout paths. Exercise QMP correlation and shutdown, group identity, configuration integrity, upload verification and retries.
+
+### Added
+
+- Report whether host setup requested an AWS CLI RPM upgrade to obtain nested virtualization support.
+
 ## [0.18.0] - 2026-12-12
 
 ### Added
@@ -30,6 +42,8 @@ This CHANGELOG is **English only** per the repository-wide
 - Both EC2 build presets repeat the KVM-only UEFI/NVMe execution check before ISO acquisition. Keep the Oracle vendor warning separate from observed technical readiness.
 
 ## [0.17.0] - 2026-12-12
+
+This intermediate candidate was first included in the repository with 0.18.0.
 
 ### Added
 

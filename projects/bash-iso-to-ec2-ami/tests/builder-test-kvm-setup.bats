@@ -36,7 +36,11 @@ kvm_fixture() (
                 else echo 'cloud-user:x:1001:1001:User:/home/cloud-user:/bin/bash'; fi ;;
             '-s files group kvm'|'group kvm')
                 [[ $scenario != no-group ]] || return 1
-                echo 'kvm:x:36:' ;;
+                if [[ $scenario == nss-group && $* == 'group kvm' ]]; then
+                    echo 'kvm:x:36:other-user'
+                else
+                    echo 'kvm:x:36:'
+                fi ;;
             *) return 1 ;;
         esac
     }
@@ -86,7 +90,7 @@ kvm_fixture() (
         echo access >> "$CALLS"
         case $scenario in
             access-error) return 96 ;;
-            grant|grant-repeat|load|wait)
+            grant|grant-repeat|load|wait|nss-group)
                 if grep -q '^usermod ' "$CALLS"; then echo accessible; else echo denied; fi ;;
             allowed|amd) echo accessible ;;
             *) echo denied ;;
@@ -167,6 +171,13 @@ function test_kvm_setup_never_grants_other_groups_or_bypasses_denial { #@test
         [[ $status -ne 0 && -z $output && -n $stderr ]]
     done
     ! grep -q '^usermod ' "$CALLS"
+}
+
+function test_kvm_setup_rejects_conflicting_nss_group_before_grant { #@test
+    # Same name and GID, different member list. A grant would otherwise work.
+    run --separate-stderr kvm_fixture nss-group
+    [[ $status -eq 1 && -z $output && $stderr == *'local kvm group'* ]]
+    [[ $(cat "$CALLS") == access ]]
 }
 
 function test_kvm_setup_reports_failed_grant_and_rechecks_access { #@test

@@ -14,17 +14,17 @@ aws_smoke_preflight() {
     jq -e '
         .aws.smoke | type == "object"
         and ((keys - ["subnet_id","security_group_id","instance_type","key_name","launch_count","ssm"]) | length == 0)
-        and (.subnet_id | type == "string" and test("^subnet-[0-9a-f]+$"))
-        and (.security_group_id | type == "string" and test("^sg-[0-9a-f]+$"))
-        and (.instance_type | type == "string" and test("^[a-z][a-z0-9-]*[.][a-z0-9]+$"))
-        and (.key_name == null or (.key_name | type == "string" and test("^[A-Za-z0-9._-]{0,255}$")
+        and (.subnet_id | type == "string" and test("\\Asubnet-[0-9a-f]+\\z"))
+        and (.security_group_id | type == "string" and test("\\Asg-[0-9a-f]+\\z"))
+        and (.instance_type | type == "string" and test("\\A[a-z][a-z0-9-]*[.][a-z0-9]+\\z"))
+        and (.key_name == null or (.key_name | type == "string" and test("\\A[A-Za-z0-9._-]{0,255}\\z")
              and (startswith("REPLACE") | not)))
         and (.launch_count == null or .launch_count == 1 or .launch_count == 2)
         and (.ssm == null or (.ssm | type == "object" and ((keys - ["allowed_updated_agent_version","instance_profile_arn"]) | length == 0)
              and (.allowed_updated_agent_version == null or (.allowed_updated_agent_version | type == "string"
-                  and test("^(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){3}$")))
+                  and test("\\A(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){3}\\z")))
              and (.instance_profile_arn | type == "string"
-                and length <= 2048 and test("^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:instance-profile/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$")
+                and length <= 2048 and test("\\Aarn:aws(-cn|-us-gov)?:iam::[0-9]{12}:instance-profile/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+\\z")
                 and (contains("/REPLACE") | not))))
     ' "$CONFIG" > /dev/null || die "Configure a valid AWS smoke subnet, security group, instance type and optional SSM profile."
     AWS_SMOKE_SUBNET=$(jq -r '.aws.smoke.subnet_id' "$CONFIG")
@@ -45,7 +45,7 @@ aws_smoke_preflight() {
     case "$AWS_RUN_REGION" in cn-*) partition=aws-cn ;; us-gov-*) partition=aws-us-gov ;; esac
     [[ $AWS_SMOKE_PROFILE == "arn:$partition:iam::$AWS_RUN_ACCOUNT:instance-profile/"* ]] ||
         die "The smoke instance profile must belong to the configured AWS partition and account."
-    AWS_SMOKE_VERSION=$(jq -er '.guest.ssm_agent.version | select(type == "string" and test("^(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){3}$"))' "$PROFILE") ||
+    AWS_SMOKE_VERSION=$(jq -er '.guest.ssm_agent.version | select(type == "string" and test("\\A(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){3}\\z"))' "$PROFILE") ||
         die "SSM smoke requires a guest profile with a pinned SSM Agent version."
     if [[ -n $AWS_SMOKE_ALLOWED_UPDATE ]]; then
         jq -en --arg pin "$AWS_SMOKE_VERSION" --arg update "$AWS_SMOKE_ALLOWED_UPDATE" '
@@ -62,11 +62,11 @@ aws_smoke_config() {
     facts=$(jq -er --arg version "$AWS_SMOKE_VERSION" --slurpfile profile "$PROFILE" '
         $profile[0].guest as $guest |
         select(.ssm_service.enabled == true and .ssm_service.active == true and .ssm_service.installed_version == $version)
-        | select(.kernel_release | type == "string" and test("^[A-Za-z0-9._+-]{1,128}$"))
-        | select([.os_id,.os_version] | all(type == "string" and test("^[A-Za-z0-9._-]+$")))
+        | select(.kernel_release | type == "string" and test("\\A[A-Za-z0-9._+-]{1,128}\\z"))
+        | select([.os_id,.os_version] | all(type == "string" and test("\\A[A-Za-z0-9._-]+\\z")))
         | select(($guest.identity_id == null or .os_id == $guest.identity_id)
             and ($guest.identity_version == null or .os_version == $guest.identity_version))
-        | select(.cloud_init_ready == true and (.aws_cli_version | type == "string" and test("^2[.][0-9]+[.][0-9]+$")))
+        | select(.cloud_init_ready == true and (.aws_cli_version | type == "string" and test("\\A2[.][0-9]+[.][0-9]+\\z")))
         | [.kernel_release,.os_id,.os_version,.aws_cli_version] | @tsv
     ' "${GUEST_EVIDENCE:-$RUN_DIR/guest-evidence.json}") ||
         die "SSM smoke requires accepted guest evidence for the pinned agent, OS, kernel, cloud-init and AWS CLI v2."
@@ -121,7 +121,7 @@ aws_smoke_launch() {
             --metadata-options HttpEndpoint=enabled,HttpTokens=required,HttpPutResponseHopLimit=1 "${args[@]}") ||
             die "Smoke instance launch failed. Retry with the same run ID."
         AWS_SMOKE_ID=$(jq -er '.Instances | select(length == 1) | .[0].InstanceId |
-            select(test("^i-[a-f0-9]+$"))' <<< "$submitted") || die "RunInstances did not return a valid instance ID."
+            select(test("\\Ai-[a-f0-9]+\\z"))' <<< "$submitted") || die "RunInstances did not return a valid instance ID."
         aws_json_set '.smoke_status = "launched"'
     fi
     jq -e --arg id "$AWS_SMOKE_ID" --arg slot "$AWS_SMOKE_SLOT" '
@@ -364,9 +364,9 @@ aws_smoke() {
     jq -e '.ami_available == true' "$AWS_STATE" >/dev/null || die "AMI publication is not complete."
     # The image verification in aws.sh compares its block-device snapshot with this ID.
     # shellcheck disable=SC2034
-    AWS_SNAPSHOT_ID=$(jq -er '.snapshot_id | select(test("^snap-[a-f0-9]+$"))' "$AWS_STATE") ||
+    AWS_SNAPSHOT_ID=$(jq -er '.snapshot_id | select(test("\\Asnap-[a-f0-9]+\\z"))' "$AWS_STATE") ||
         die "No verified snapshot ID in the saved AWS state."
-    AWS_AMI_ID=$(jq -er '.ami_id | select(test("^ami-[a-f0-9]+$"))' "$AWS_STATE") || die "No verified AMI ID in the saved AWS state."
+    AWS_AMI_ID=$(jq -er '.ami_id | select(test("\\Aami-[a-f0-9]+\\z"))' "$AWS_STATE") || die "No verified AMI ID in the saved AWS state."
     # Preserve old commands and evidence. Never infer a V2 pass from a V1
     # success, nor submit a second command to recover an ambiguous V1 intent.
     if [[ -n $AWS_SMOKE_PROFILE ]]; then

@@ -5,15 +5,17 @@
       "host_profile": "amazon-linux/2023",
       "profile": "oracle-linux/10",
       "template": "oracle-linux-10-build.example.json",
-      "mode": "Permissive",
-      "parent_required": false
+      "mode": "Enforcing",
+      "parent_required": false,
+      "allow_permissive": true
     },
     "ol10-azure4": {
       "host_profile": "oracle-linux/10",
       "profile": "azure-linux/4.0",
       "template": "azure-linux-4-build.example.json",
       "mode": "Enforcing",
-      "parent_required": true
+      "parent_required": true,
+      "allow_permissive": false
     }
   }
 }

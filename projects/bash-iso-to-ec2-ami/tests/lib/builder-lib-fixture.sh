@@ -7,10 +7,25 @@
 # AI generation info: OpenAI Codex, 2026-12-07.
 
 builder_setup() {
-    PROJECT=$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)
+    local checkout host
+    checkout=$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)
+    ROOT=$BATS_TEST_TMPDIR
+    PROJECT=$ROOT/fixture-project
+    # Keep the project and the targets of all mock symlinks in the per-case
+    # bind mount. A private /tmp may hide the original checkout.
+    mkdir -p -- "$PROJECT/tests/lib"
+    cp -a -- "$checkout"/{build-iso-to-ec2-ami.sh,config,guest,lib,profiles,tools} "$PROJECT/"
+    cp -p -- "$checkout/tests/builder_mock_tools.py" "$PROJECT/tests/"
+    cp -p -- "$checkout/tests/lib/builder-mock-automation-qemu.sh" "$PROJECT/tests/lib/"
+    # The builder checks absolute profile paths before PATH, even in plans.
+    # Pin every private host profile to the same per-case executable.
+    unset HOST_QEMU_BIN
+    for host in "$PROJECT"/profiles/*/host.json; do
+        jq --arg exe "$ROOT/bin/qemu-system-x86_64" '.paths.qemu_system=[$exe]' "$host" > "$host.next"
+        mv -- "$host.next" "$host"
+    done
     CLI=$PROJECT/build-iso-to-ec2-ami.sh
     CLI_PATH=$CLI
-    ROOT=$BATS_TEST_TMPDIR
     CONFIG="$ROOT/test configuration.json"
     WORK_ROOT=$ROOT/runs
     RUN_DIR=$WORK_ROOT/test-run
@@ -135,6 +150,7 @@ builder_sandbox_setup() {
     OS_RELEASE=$ROOT/os-release
     FIRMWARE_SHARE=$ROOT/firmware-share
     printf 'ID=amzn\nVERSION_ID="2023"\n' > "$OS_RELEASE"
+    printf 'quiet\n' > "$ROOT/cmdline"
     mkdir -- "$FIRMWARE_SHARE"
     for profile in "${HOST_PROFILE_IDS[@]}"; do
         while IFS= read -r path; do
@@ -145,25 +161,20 @@ builder_sandbox_setup() {
         done < <(jq -r '.paths | .ovmf_code[], .ovmf_vars[]' "$PROJECT/profiles/${profile/\//-}/host.json")
     done
     SANDBOX=(bwrap --unshare-user --ro-bind / / --dev /dev --dev-bind /dev/null /dev/kvm --proc /proc
-             --bind "$ROOT" "$ROOT" --ro-bind "$OS_RELEASE" "$(realpath /etc/os-release)"
-             --ro-bind "$FIRMWARE_SHARE" /usr/share)
+             --ro-bind "$ROOT/cmdline" /proc/cmdline)
+    # Automated builds snapshot the config in /tmp. Mask it before restoring
+    # the private fixture and probe the exact namespace the test will use.
+    if [[ ${1:-} == automation ]]; then SANDBOX+=(--tmpfs /tmp); fi
+    SANDBOX+=(--bind "$ROOT" "$ROOT" --ro-bind "$OS_RELEASE" "$(realpath /etc/os-release)"
+              --ro-bind "$FIRMWARE_SHARE" /usr/share)
     if ! builder_execute "${SANDBOX[@]}" /bin/sh -c 'test -c /dev/kvm && test -w /dev/kvm && grep -qx ID=amzn /etc/os-release'; then
         skip 'bubblewrap cannot bind the test-only character device and OS identity'
     fi
+    builder_execute "${SANDBOX[@]}" test -x "$ROOT/bin/qemu-system-x86_64"
 }
 
 builder_automation_sandbox_setup() {
-    builder_sandbox_setup
-    local i
-    for i in "${!SANDBOX[@]}"; do
-        if [[ ${SANDBOX[i]} == --bind ]]; then
-            # Automated builds snapshot the config in /tmp. Restore the test
-            # fixture path after masking the host's temporary directory.
-            SANDBOX=("${SANDBOX[@]:0:i}" --tmpfs /tmp "${SANDBOX[@]:i}")
-            return
-        fi
-    done
-    return 1
+    builder_sandbox_setup automation
 }
 
 builder_sandbox_cli() {

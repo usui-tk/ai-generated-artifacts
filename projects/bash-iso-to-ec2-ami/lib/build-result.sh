@@ -10,9 +10,11 @@ validate_ec2_config() {
     jq -e --slurpfile catalog "$TOOL_ROOT/config/build-presets.json" '
         .ec2_host as $host | $catalog[0].presets[$host.preset] as $spec
         | ($host | type=="object" and keys==["mode","parent_ami_id","parent_run_id","preset"])
-        and ($spec | type=="object") and $host.mode==$spec.mode
+        and ($spec | type=="object" and .mode=="Enforcing" and (.allow_permissive|type=="boolean")
+             and (.parent_required|type=="boolean"))
+        and ($host.mode==$spec.mode or ($spec.allow_permissive and $host.mode=="Permissive"))
         and .profile==$spec.profile and .host_profile==$spec.host_profile
-        and .allow_selinux_permissive==($spec.mode=="Permissive")
+        and .allow_selinux_permissive==($host.mode=="Permissive")
         and .qemu.firmware=="uefi" and .aws.image.record_component_versions==true
         and .aws.image.imds_support=="v2.0"
         and (if $spec.parent_required then
@@ -51,7 +53,7 @@ published_result() {
         --argjson inventory "$inventory" --argjson smoked "$smoked" \
         --slurpfile artifact "$MANIFEST" --slurpfile host "$HOST_EVIDENCE" '
         select(.run_id==$run and .ami_available==true and .upload_verified==true
-            and (.ami_id | test("^ami-[a-f0-9]+$")) and (.snapshot_id | test("^snap-[a-f0-9]+$"))
+            and (.ami_id | test("\\Aami-[a-f0-9]+\\z")) and (.snapshot_id | test("\\Asnap-[a-f0-9]+\\z"))
             and .disk_sha256==$artifact[0].sha256)
         | {success:true,command:$command,run_id,profile_id:$profile,run_dir:$dir,config_path:$cfg,
            ami_id,ami_name,ami_available,snapshot_id,account_id,region,

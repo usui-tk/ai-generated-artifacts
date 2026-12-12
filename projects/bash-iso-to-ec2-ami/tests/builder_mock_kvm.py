@@ -62,6 +62,8 @@ for line in sys.stdin:
     if command == "query-kvm":
         if scenario == "stale":
             tag = "not-the-request-id"
+        elif scenario == "previous-id":
+            tag -= 1
         if scenario == "qmp-error":
             send({"id": tag, "error": {"class": "GenericError", "desc": "query failed"}})
             continue
@@ -72,6 +74,11 @@ for line in sys.stdin:
         active = running and scenario != "stuck"
         initial = "paused" if scenario == "paused" else "prelaunch"
         result = {"status": "running" if active else initial, "running": active, "singlestep": False}
+        if not running:
+            if scenario in ("already-running", "running-flag"):
+                result["running"] = True
+            if scenario in ("already-running", "running-status"):
+                result["status"] = "running"
     elif command == "query-blockstats":
         # Nonzero baseline and background I/O on another drive must never suffice.
         delta = 4096 if running and scenario != "no-io" else 0
@@ -87,4 +94,6 @@ for line in sys.stdin:
               "timestamp": {"seconds": 2, "microseconds": 0}})
     send({"id": tag, "return": result})
     if command == "quit":
+        if scenario == "failed-exit":
+            raise SystemExit(19)
         break

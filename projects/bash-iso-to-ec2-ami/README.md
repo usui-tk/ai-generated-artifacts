@@ -59,6 +59,10 @@ Use an x86_64 host with nested KVM. Host readiness requires SELinux Enforcing by
 
 Use one `build` invocation on each prepared EC2 host. `./build-iso-to-ec2-ami.sh presets` lists the [host and guest pairs](config/build-presets.json). No JSON editing or separate ISO download is needed. Run from the same committed project revision on both hosts. Replace the sample account, Region, bucket and parent AMI ID. Use a private work root outside the checkout owned by the build user. Publication incurs charges. Both roles need [EC2 read permissions in addition to publication](config/aws-caller-policies.md).
 
+Both presets default to Enforcing. The first example uses the approved private trial on a Permissive host. For an Enforcing first host, omit `--allow-selinux-permissive` from setup, host verification and build. The switch permits either mode on `al2023-ol10`. It never lowers the mode. Check `ec2_host.selinux_mode` and `selinux.permissive_used` in the result. Use a fresh run ID if the mode or options change. The second preset always requires Enforcing.
+
+A kernel argument of `selinux=0` or `enforcing=0` blocks even a plain `host-check`. Record `aws_cli.rpm_upgrade_requested` on setup and the first KVM result with stderr. The host profile controls the independent vendor warning. Oracle Linux 10 reports `nested-kvm-not-supported-by-oracle` and RHEL 10 reports `aws-l0-not-tested-by-red-hat`.
+
 **1. Amazon Linux 2023 → Oracle Linux 10.3.** Use the local account that will run the build. Run these commands one at a time. Plan makes no changes. Apply checks EC2 and boots a disposable VM as the named user. If `nested_kvm.provisioning.relogin_required` is true, start a new login before the third command.
 
 ```bash
@@ -168,7 +172,7 @@ getenforce
 
 #### RHEL 10 family with SELinux Enforcing
 
-RHEL 10 defaults to Enforcing. Run `getenforce` to confirm Enforcing on the build host, then select the profile matching the host distribution. [RHEL 10 SELinux states and modes](https://docs.redhat.com/de/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes)
+RHEL 10 defaults to Enforcing. Run `getenforce` to confirm Enforcing on the build host, then select the profile matching the host distribution. [RHEL 10 documentation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/) covers this under **Get started with SELinux → SELinux states and modes**.
 
 | Build host | Profile ID |
 | --- | --- |
@@ -283,7 +287,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.18.0 adds runtime qualification at host setup to the two-stage CLI. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.18.1 corrects first-host SELinux policy, vendor warnings and regression isolation. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 
@@ -334,7 +338,7 @@ Use this workflow to diagnose installer and guest boot failures or to test a new
 | `--verify-default-kernel` | On setup apply, check the saved GRUB default against the running kernel before and after provisioning |
 | `--config FILE` | Run commands. Relative JSON paths resolve from that file's directory |
 | `--host-profile ID` | Host setup, `host-plan`, and `host-check`, e.g. `amazon-linux/2023` |
-| `--allow-selinux-permissive` | Host setup (`--plan` and `--apply`), `host-plan`, and `host-check`. Also required by `al2023-ol10`. For a file-based build, set `allow_selinux_permissive` in the top-level JSON |
+| `--allow-selinux-permissive` | Host setup (`--plan` and `--apply`), `host-plan`, and `host-check`. Optional for `al2023-ol10` and forbidden for `ol10-azure4`. For a file-based build, set `allow_selinux_permissive` in the top-level JSON |
 | `--aws-cli-fixtures DIR` | Host setup with `--apply`. Supply the pinned AWS CLI archive and detached signature when the signed installer is needed |
 | `--resume` | `install`, resume its existing target |
 | `--fresh`, `--nvme` | `boot`, isolated media-free verification and optional NVMe control |

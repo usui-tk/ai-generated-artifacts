@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Purpose: Expand an EC2 build preset into a reusable configuration and fetch pinned ISO media.
 # Prerequisites: Source from build-iso-to-ec2-ami.sh with jq, coreutils and the shipped profiles.
-# Usage examples: ./build-iso-to-ec2-ami.sh build --preset al2023-ol10 --help
+# Usage examples: ./build-iso-to-ec2-ami.sh presets
 # Known limitations: These presets require an existing EC2 build host. No host is provisioned here.
 # AI generation info: OpenAI Codex, 2026-12-12.
 
@@ -55,18 +55,18 @@ build_preset_config() {
     single_json "$catalog"
     entry=$(jq -ce --arg name "$preset" '
         select(.schema == 1) | .presets[$name]
-        | select(type=="object") | select((.host_profile | test("^[a-z0-9][a-z0-9-]*/[0-9]+$"))
-             and (.profile | test("^[a-z0-9][a-z0-9-]*/[0-9][a-z0-9.-]*$"))
-             and (.template | test("^[a-z0-9][a-z0-9.-]*-build[.]example[.]json$"))
-             and (.mode | IN("Permissive","Enforcing"))
+        | select(type=="object") | select((.host_profile | test("\\A[a-z0-9][a-z0-9-]*/[0-9]+\\z"))
+             and (.profile | test("\\A[a-z0-9][a-z0-9-]*/[0-9][a-z0-9.-]*\\z"))
+             and (.template | test("\\A[a-z0-9][a-z0-9.-]*-build[.]example[.]json\\z"))
+             and (.mode == "Enforcing") and (.allow_permissive | type == "boolean")
              and (.parent_required | type == "boolean"))' "$catalog") ||
         die "Unknown or malformed build preset: $preset"
     mode=$(jq -r '.mode' <<< "$entry")
     parent=$(jq -r '.parent_required' <<< "$entry")
-    if [[ $mode == Permissive ]]; then
-        [[ ${opt[allow_selinux_permissive]+set} ]] || die "$preset requires --allow-selinux-permissive."
-    else
-        [[ ! ${opt[allow_selinux_permissive]+set} ]] || die "$preset requires Enforcing. Omit --allow-selinux-permissive."
+    if [[ ${opt[allow_selinux_permissive]+set} ]]; then
+        jq -e '.allow_permissive == true' <<< "$entry" >/dev/null ||
+            die "$preset requires Enforcing. Omit --allow-selinux-permissive."
+        mode=Permissive
     fi
     if [[ $parent == true ]]; then
         [[ ${opt[parent_ami_id]:-} =~ ^ami-[0-9a-f]+$ && ${opt[parent_run_id]:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,62}$ &&
@@ -111,17 +111,17 @@ build_preset_config() {
     if [[ ${opt[smoke_allowed_agent_version]+set} ]]; then
         jq -e --arg version "${opt[smoke_allowed_agent_version]}" '
             def parts: split(".") | map(tonumber);
-            ($version | test("^(0|[1-9][0-9]{0,7})([.](0|[1-9][0-9]{0,7})){3}$"))
+            ($version | test("\\A(0|[1-9][0-9]{0,7})([.](0|[1-9][0-9]{0,7})){3}\\z"))
             and (($version | parts) > (.guest.ssm_agent.version | parts))
         ' "$document" >/dev/null || die "--smoke-allowed-agent-version must be an exact newer four-part version."
     fi
-    rendered=$(jq -eS "${args[@]}" --arg root "$root" --argjson spec "$entry" --slurpfile guest "$document" '
+    rendered=$(jq -eS "${args[@]}" --arg root "$root" --argjson spec "$entry" --arg mode "$mode" --slurpfile guest "$document" '
         $ARGS.named as $o | $guest[0].media.verification.filename as $filename
         | select(.schema == 1 and .profile == $spec.profile and $guest[0].id == .profile
             and $guest[0].target.boot_mode == "uefi" and $guest[0].installer.automation == "automation.sh"
-            and ($filename | test("^[A-Za-z0-9][A-Za-z0-9._-]*[.]iso$")))
-        | .host_profile=$spec.host_profile | .allow_selinux_permissive=($spec.mode=="Permissive")
-        | .ec2_host={preset:$o.preset,mode:$spec.mode,parent_ami_id:$o.parent_ami_id,parent_run_id:$o.parent_run_id}
+            and ($filename | test("\\A[A-Za-z0-9][A-Za-z0-9._-]*[.]iso\\z")))
+        | .host_profile=$spec.host_profile | .allow_selinux_permissive=($mode=="Permissive")
+        | .ec2_host={preset:$o.preset,mode:$mode,parent_ami_id:$o.parent_ami_id,parent_run_id:$o.parent_run_id}
         | .run_id=$o.run_id | .work_root=($root+"/runs") | .iso.path=($root+"/media/"+$filename)
         | .qemu.firmware="uefi" | .aws.account_id=$o.account_id | .aws.region=$o.region
         | .aws.bucket=$o.bucket | .aws.role_name=($o.role_name // .aws.role_name)
@@ -136,13 +136,13 @@ build_preset_config() {
         | if $o.smoke_allowed_agent_version then
             .aws.smoke.ssm.allowed_updated_agent_version=$o.smoke_allowed_agent_version
           else . end
-        | select(.aws | (.region|test("^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$"))
-            and (.bucket|test("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$") and . != "replace-with-private-bucket"
-              and (contains("..")|not) and (test("^[0-9]+([.][0-9]+){3}$")|not)
-              and (test("^(xn--|sthree-|amzn-s3-demo-)|(-s3alias|--ol-s3|[.]mrap|--x-s3|--table-s3)$")|not))
-            and (.prefix|test("^[A-Za-z0-9][A-Za-z0-9._/-]{0,150}$"))
-            and (.role_name|test("^[A-Za-z0-9+=,.@_-]{1,64}$"))
-            and ((.kms_key_id // "")|test("^[A-Za-z0-9:/_-]{0,2048}$")))
+        | select(.aws | (.region|test("\\A[a-z]{2}(-[a-z0-9]+)+-[0-9]+\\z"))
+            and (.bucket|test("\\A[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\\z") and . != "replace-with-private-bucket"
+              and (contains("..")|not) and (test("\\A[0-9]+([.][0-9]+){3}\\z")|not)
+              and (test("\\A(xn--|sthree-|amzn-s3-demo-)|(-s3alias|--ol-s3|[.]mrap|--x-s3|--table-s3)\\z")|not))
+            and (.prefix|test("\\A[A-Za-z0-9][A-Za-z0-9._/-]{0,150}\\z"))
+            and (.role_name|test("\\A[A-Za-z0-9+=,.@_-]{1,64}\\z"))
+            and ((.kms_key_id // "")|test("\\A[A-Za-z0-9:/_-]{0,2048}\\z")))
     ' "$template") || die "Invalid preset template, guest media or AWS parameters."
     mkdir -p -- "$root" || die "Cannot create --work-root."
     [[ -d $root && -O $root && ! -L $root ]] || die "Use a work root owned by the build user."

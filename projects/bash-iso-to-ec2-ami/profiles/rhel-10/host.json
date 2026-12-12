@@ -80,5 +80,6 @@
     "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
     "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/deploying_and_managing_rhel_on_amazon_web_services/uploading-a-rhel-image-to-aws-by-using-cli"
   ],
-  "nested_vendor_support": "aws-l0-not-tested-by-red-hat"
+  "nested_vendor_support": "aws-l0-not-tested-by-red-hat",
+  "nested_vendor_warning": true
 }

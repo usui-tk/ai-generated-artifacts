@@ -9,6 +9,8 @@ setup() {
     bats_require_minimum_version 1.14.0
     status=0 output='' stderr=''
     PROJECT=$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)
+    # shellcheck source=lib/host.sh
+    source "$PROJECT/lib/host.sh"
     RUN_DIR=$BATS_TEST_TMPDIR
     CONFIG="$RUN_DIR/config.json"
     REPORT="$RUN_DIR/ec2-host.json"
@@ -190,6 +192,7 @@ function test_ec2_second_builder_verifies_guest_profile_and_observed_instance { 
 function test_ec2_host_refuses_mismatched_selinux_and_kernel_overrides { #@test
     ec2_reject 'SELinux boot override' enforcing=0
     ec2_reject 'SELinux boot override' selinux=0
+    ec2_reject 'SELinux boot override' $'quiet\tenforcing=0'
     HOST_EVIDENCE_JSON=$(jq '.selinux.mode="Permissive"' <<< "$HOST_EVIDENCE_JSON")
     ec2_reject 'requested SELinux mode'
     [[ ! -e $RUN_DIR/curl.args ]]

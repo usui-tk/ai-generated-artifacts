@@ -80,5 +80,6 @@
     "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
     "https://docs.oracle.com/en/operating-systems/oracle-linux/10/security/security-AboutSELinux.html"
   ],
-  "nested_vendor_support": "nested-kvm-not-supported-by-oracle"
+  "nested_vendor_support": "nested-kvm-not-supported-by-oracle",
+  "nested_vendor_warning": true
 }

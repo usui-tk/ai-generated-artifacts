@@ -166,19 +166,24 @@ ec2_host_parent() {
 }
 
 ec2_host_verify() {
-    local path="$RUN_DIR/ec2-host.json" identity control mode args kernel parent expected report
+    local path="$RUN_DIR/ec2-host.json" identity control mode policy args kernel parent expected report
     local probed=null runtime=null
     local extra='{"parent_verified":false,"parent_run_id":null,"parent_snapshot_id":null}'
-    mode=$(jq -er '.ec2_host.mode' "$CONFIG")
+    policy=$(jq -er '.ec2_host.mode' "$CONFIG")
     expected=$(jq -r '.ec2_host.parent_ami_id // empty' "$CONFIG")
     parent=$(jq -r '.ec2_host.parent_run_id // empty' "$CONFIG")
-    jq -e --arg mode "$mode" '.ready==true and .os.matches_profile==true and .selinux.enabled==true
-        and .selinux.mode==$mode and .selinux.permissive_used==($mode=="Permissive")' \
-        <<< "$HOST_EVIDENCE_JSON" >/dev/null || die "EC2 host must match the requested SELinux mode ($mode)."
+    # The preset permits an exception. Record the observed mode for this run.
+    mode=$(jq -er --arg policy "$policy" '
+        select(.ready==true and .os.matches_profile==true and .selinux.enabled==true)
+        | .selinux | select(($policy | IN("Enforcing","Permissive")) and
+            ((.mode=="Enforcing" and .permissive_used==false)
+             or ($policy=="Permissive" and .mode=="Permissive" and .permissive_used==true)))
+        | .mode' <<< "$HOST_EVIDENCE_JSON") ||
+        die "EC2 host does not satisfy the requested SELinux mode ($policy)."
     args=$(ec2_host_kernel_args) || die "Cannot inspect the host kernel arguments."
-    case " $args " in
-        *' selinux=0 '*|*' enforcing=0 '*) die "Host SELinux boot override is not allowed." ;;
-    esac
+    if host_selinux_boot_override "$args"; then
+        die "Host SELinux boot override is not allowed."
+    fi
     kernel=$(jq -er '.os.kernel_release | select(length>0)' <<< "$HOST_EVIDENCE_JSON")
     identity=$(ec2_host_read_identity) || exit 1
     control=$(ec2_host_control_plane "$identity" "$expected") || exit 1

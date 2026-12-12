@@ -13,6 +13,11 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/aws-cli.sh"
 # shellcheck source=lib/qemu-network.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/qemu-network.sh"
 
+# Parse whole kernel arguments consistently before setup and at every readiness gate.
+host_selinux_boot_override() {
+    [[ $1 =~ (^|[[:space:]])(selinux|enforcing)=0($|[[:space:]]) ]]
+}
+
 host_profile_path() {
     local id=$1 profile_dir expected_dir
     [[ $id =~ ^[a-z0-9][a-z0-9-]*/[0-9][a-z0-9.-]*$ ]] || die "Invalid build-host profile ID"
@@ -43,6 +48,11 @@ host_validate_profile() {
         and ((.optional_packages // []) | type == "array" and all(.[]; rpm_name))
         and (.status == "unavailable" or (.packages | length > 0))
         and .selinux.required_mode == "enforcing"
+        and (
+            ((has("nested_vendor_support") or has("nested_vendor_warning")) | not)
+            or ((.nested_vendor_support | type == "string" and test("\\A[a-z0-9]+(-[a-z0-9]+)*\\z"))
+                and (.nested_vendor_warning | type == "boolean"))
+        )
         and ((.paths.qemu_system // []) | type == "array" and all(.[]; absolute_path))
         and ((.paths.ovmf_code // []) | type == "array" and all(.[]; absolute_path))
         and ((.paths.ovmf_vars // []) | type == "array" and all(.[]; absolute_path))
@@ -116,7 +126,7 @@ host_json_array() {
 host_report() {
     local purpose=${1:-all} allow_permissive=${2:-false} permissive_used=false
     local distribution version major architecture kernel_release expected_distribution expected_major expected_arch
-    local id status selinux_mode=unknown selinux_enabled=false identity=false
+    local kernel_args id status selinux_mode=unknown selinux_enabled=false identity=false
     local need_kvm=false need_qemu=false need_img=false need_iso_tool=false need_aws=false
     local need_firmware=false need_vmdk=false kvm=false aws_available=false aws_v2=false firmware_ready=false
     local system_qemu='' system_qemu_version='' aws_version='' ovmf_code='' ovmf_vars='' code_choice vars_choice
@@ -171,7 +181,12 @@ host_report() {
     else
         missing+=(selinuxenabled)
     fi
-    if [[ $selinux_enabled == true && $selinux_mode == Permissive && $allow_permissive == true ]]; then
+    # A runtime exception never authorizes a kernel-level SELinux override.
+    if ! kernel_args=$(cat /proc/cmdline); then
+        blockers+=(selinux-boot-args-unreadable)
+    elif host_selinux_boot_override "$kernel_args"; then
+        blockers+=(selinux-boot-override)
+    elif [[ $selinux_enabled == true && $selinux_mode == Permissive && $allow_permissive == true ]]; then
         permissive_used=true
         printf '%s\n' 'Warning: build-host SELinux is Permissive, as explicitly permitted.' >&2
     elif [[ $selinux_enabled != true || $selinux_mode != Enforcing ]]; then

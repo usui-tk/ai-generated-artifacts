@@ -59,6 +59,10 @@ x86_64 のビルドホストに Nested KVM を用意します。ホスト検査�
 
 ホストの準備後、各ホストで `build` を 1 回ずつ実行します。`./build-iso-to-ec2-ami.sh presets` で [ホストとゲストの組み合わせ](config/build-presets.json) を確認できます。JSON の編集や ISO の個別ダウンロードは不要です。両ホストで同じコミットを使い、プロジェクトディレクトリから実行します。アカウント、リージョン、バケット、親 AMI ID は実値に置き換えます。リポジトリ外にビルドユーザー所有の専用作業領域を用意してください。登録には費用がかかります。両ホストのロールには [登録用と EC2 参照用の権限](config/aws-caller-policies.md) が必要です。
 
+両プリセットの既定は Enforcing です。以下の第 1 試験は、許可された Permissive の非公開試験です。第 1 ホストが Enforcing の場合はセットアップ、ホスト検査、ビルドから `--allow-selinux-permissive` を外します。`al2023-ol10` でこのオプションを付けても Enforcing のまま実行できます。実行結果の `ec2_host.selinux_mode` と `selinux.permissive_used` を確認し、モードや指定を変える場合は実行 ID を新しくします。第 2 プリセットは Enforcing 専用です。
+
+起動引数に `selinux=0` または `enforcing=0` があると、通常の `host-check` でも停止します。セットアップの `aws_cli.rpm_upgrade_requested`、初回の KVM 検査結果と標準エラーを記録します。ホストプロファイルによる警告は動作判定と別に確認します。Oracle Linux 10 では `nested-kvm-not-supported-by-oracle`、RHEL 10 では `aws-l0-not-tested-by-red-hat` が表示されます。
+
 **1. Amazon Linux 2023 → Oracle Linux 10.3**　ビルドに使うローカルユーザーを指定し、1 行ずつ実行します。計画では変更しません。適用時に、指定ユーザーの権限で EC2 の設定確認と一時 VM の起動試験を実施します。`nested_kvm.provisioning.relogin_required` が `true` なら、3 行目の前に再ログインします。
 
 ```bash
@@ -283,7 +287,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.18.0 は、2 段階の CLI にホスト構築時の実動作試験を追加した候補版です。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.18.1 は、第 1 ホストの SELinux 条件、ベンダー警告、回帰テストの実行環境を修正した候補版です。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 
@@ -334,7 +338,7 @@ ChatGPT Work の Linux 実行環境で QEMU を利用できる場合、ChatGPT �
 | `--verify-default-kernel` | ホスト設定適用の前後に、GRUB の既定カーネルと実行中のカーネルを管理者権限で照合 |
 | `--config FILE` | ビルド操作。設定内の相対パスは設定ファイルの場所が基準 |
 | `--host-profile ID` | ホストセットアップ、`host-plan`、`host-check` で使用。例は `amazon-linux/2023` |
-| `--allow-selinux-permissive` | ホストセットアップ（`--plan`、`--apply`）、`host-plan`、`host-check` で使用。`al2023-ol10` でも必須です。設定ファイル方式では JSON のトップレベルで `allow_selinux_permissive` を指定 |
+| `--allow-selinux-permissive` | ホストセットアップ（`--plan`、`--apply`）、`host-plan`、`host-check` で使用。`al2023-ol10` では任意、`ol10-azure4` では使用できません。設定ファイル方式では JSON のトップレベルで `allow_selinux_permissive` を指定 |
 | `--aws-cli-fixtures DIR` | ホストセットアップの `--apply` で、署名付きインストーラーが必要な場合に固定版の AWS CLI ZIP と分離署名を指定 |
 | `--resume` | `install` で既存のインストール先を再開 |
 | `--fresh`、`--nvme` | `boot` でメディアなしの起動を検証し、必要に応じて NVMe コントローラーを使用 |

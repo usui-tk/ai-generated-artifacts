@@ -21,7 +21,7 @@ doc-provenance:
 | Official repository OCI | `tests/oci-run-guest.sh` | Pinned Oracle and Azure Linux matrix. Separate Photon OCI component results are listed below |
 | EC2 | `build --apply` and `smoke --apply` | Target-host acceptance procedure for Nested KVM, actual vendor media, guest boot, private AMI, Nitro, and SSM |
 
-The 0.18.0 candidate passed 498 local checks with zero failures or skips on Bash 5.2.37, Python 3.12.16, ShellCheck 0.11.0 and Bats-core 1.14.0. The suite includes 94 syntax and source-mode checks, 2 ShellCheck invocations and 402 Bats cases (7 CLI, 19 harness and 376 regression) across 27 TAP/JUnit pairs. See [nested KVM host qualification](#nested-kvm-host-qualification) for the required post-commit hardware evidence.
+The 0.18.1 candidate passed 514 local checks with zero failures or skips on Bash 5.2.37, Python 3.12.16, ShellCheck 0.11.0 and Bats-core 1.14.0. The suite includes 94 syntax and source-mode checks, 2 ShellCheck invocations and 418 Bats cases (7 CLI, 19 harness and 392 regression) across 27 TAP/JUnit pairs. See [nested KVM host qualification](#nested-kvm-host-qualification) for the required post-commit hardware evidence.
 
 The 0.17.0 candidate passed 459 local checks with zero failures or skips on Bash 5.2.37, Python 3.12.16, ShellCheck 0.11.0 and Bats-core 1.14.0. The inventory includes 90 syntax and source-mode checks, 2 ShellCheck invocations and 367 Bats cases (7 CLI, 19 harness and 341 regression) across 25 TAP/JUnit pairs. Use [two-stage user acceptance](#two-stage-user-acceptance) after the reviewed commit. No live EC2 result is claimed.
 
@@ -213,13 +213,13 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | EC2 builder identity, boot and parent AMI | `aws-test-ec2-host.bats` | 24 |
 | Signed SSM Agent RPM installation | `aws-test-ssm-install.bats` | 4 |
 | Unattended build and checkpoint recovery | `builder-test-automation.bats` | 14 |
-| Preset CLI and immutable configuration | `builder-test-presets.bats` | 8 |
-| Two-host CLI and integrated registration | `builder-test-chain.bats` | 8 |
+| Preset CLI and immutable configuration | `builder-test-presets.bats` | 15 |
+| Two-host CLI and integrated registration | `builder-test-chain.bats` | 12 |
 | Azure Linux repository-backed installation | `builder-test-azure-repository.bats` | 3 |
-| Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 50 |
+| Host checks, guest evidence, and guest kit | `builder-test-host-guest.bats` | 51 |
 | Profile-driven build host setup | `builder-test-host-setup.bats` | 26 |
-| KVM provisioning and user access | `builder-test-kvm-setup.bats` | 8 |
-| QMP, UEFI and NVMe runtime probe | `builder-test-kvm-probe.bats` | 12 |
+| KVM provisioning and user access | `builder-test-kvm-setup.bats` | 9 |
+| QMP, UEFI and NVMe runtime probe | `builder-test-kvm-probe.bats` | 15 |
 | Install lifecycle, disk export, and AMI publishing | `builder-test-lifecycle.bats` | 35 |
 | Oracle Linux repository and UEK selection | `builder-test-oracle-repository.bats` | 5 |
 | Oracle Linux UEFI and guest evidence | `builder-test-oracle-uefi.bats` | 17 |
@@ -231,7 +231,7 @@ The inventory lists the registered Bats case IDs. The CLI and gate harness cases
 | Official OCI RPM planning, resolution, and reconciliation | `oci-test-rpm-policy.bats` | 9 |
 | Photon ISO installer, guest proof, VMDK, and publication contracts | `builder-test-photon-iso.bats` | 7 |
 | Azure GPT, LVM, and ext4 root growth | `linux-test-azure-root-growth.bats` | 5 |
-| **Total** | **27 suites** | **402** |
+| **Total** | **27 suites** | **418** |
 
 The Bats assertions cover accepted and rejected requests, expected mock argument boundaries, file state, and the absence of writes or calls in guarded paths. The kernel transition fixture runs Python internals with guest writes and host commands replaced by test observation hooks. OCI matrix cases exercise local evidence handling. Use the container runner for the separate OCI qualification procedure.
 
@@ -242,6 +242,15 @@ bats --formatter tap --filter '^test_register_permission_denial_prevents_mutatio
 ```
 
 The direct filtered command is useful for diagnosis. The strict regression gate validates each registered suite against its full inventory. `--require-no-skips` also makes missing signed artifacts or unavailable namespace support visible as a failure of the requested gate.
+
+### Preset and host regression checks
+
+Run the strict suite from an external checkout and repeat the host and chain suites from a temporary checkout under `/tmp` on a machine with QEMU installed. The per-test project pins the emulator to its own test double and keeps mock symlink targets inside the visible mount. The sandbox masks host firmware and supplies a test command line. Missing namespace prerequisites cause explicit skips. The strict gate rejects any skip. Do not remove QEMU to get a pass.
+
+- Verify the first preset without the switch accepts Enforcing and rejects Permissive before media acquisition. With the switch, verify both modes and the observed mode, actual exception use and re-entry guard. Reject the switch and a modified permissive configuration for the second preset.
+- Reject checkout-local work, an existing 0644 generated file, policy or profile mismatches on resume, `--build-only` with a generated configuration, a missing verified upload and IDs ending in a newline.
+- Exercise an earlier integer QMP reply ID, an active guest before resume, failure after `quit`, divergent local and NSS group records, and each SELinux override. Check ordinary host readiness as well as the nested path. Verify both profile readers reject malformed advisory pairs.
+- Confirm `nested-kvm-not-supported-by-oracle` and `aws-l0-not-tested-by-red-hat` follow the host profile. A suppressed advisory, an unassessed profile and a failed technical probe must remain distinguishable.
 
 ### Nested KVM host qualification
 
@@ -255,6 +264,8 @@ Use the [two-stage commands](#two-stage-user-acceptance) before any ISO retrieva
 | Local runtime | `nested_kvm.runtime.kvm_enabled: true`, `vcpus: 2`, `nvme_read_bytes` greater than zero and `phase: complete` | Check virtualization exposure, QEMU/NVMe, matched OVMF files and stderr. Never enable TCG for this acceptance |
 | EC2 | `nested_kvm.ec2.verified: true`, expected instance, Region and account, `nested_virtualization: enabled` | Check IMDSv2, role, EC2 read permissions, network and instance CPU options |
 | Build | `ec2_host.kvm_runtime.passed: true` before media acquisition | Treat new failure as current. An earlier positive result cannot override it |
+
+Preserve the first setup and session results and stderr even when a retry succeeds. For setup record `aws_cli.rpm_upgrade_requested`, `verified_source`, `nested_model` and `nested_kvm.provisioning.group_added`. When the group changed, save the old session check for comparison and repeat in a fresh login. Only a successful current session qualifies. At each step record runtime `phase`, `blocker`, `elapsed_ms` and `nvme_read_bytes`. A successful q35/OVMF probe with actual NVMe reads demonstrates these devices in that run. Require positive read growth, independent of block size. Preserve QEMU stderr on exit and investigate any early guest stop before retrying.
 
 The first operator test can use the approved AL2023 Permissive exception. The second requires Oracle Enforcing. Record `nested_kvm.vendor_support` and the Oracle warning separately. Changing vendor support status is outside the test's scope. A missing CPU extension may require changing the EC2 instance type or enabling nested virtualization while stopped. The kernel nested parameter on the build host controls another level of virtualization. It is not a substitute for the EC2 setting. Never grant world access to the device or turn off SELinux to satisfy a check.
 
@@ -359,7 +370,7 @@ Check `selinux.permissive_used_in_run: true` in each run's `host-evidence.json`.
 
 #### RHEL 10 family starting in Enforcing
 
-Confirm `getenforce` reports Enforcing, then use the actual host profile (`rhel/10`, `almalinux/10`, `rocky/10`, or `oracle-linux/10`). Run setup `--plan` and `sudo` with `--apply`. A host already running and configured to start in Enforcing should report `selinux.reboot_required: false`. If setup requests a reboot, verify Enforcing again after reconnecting. Set the same profile ID in the build JSON and set `allow_selinux_permissive` to `false` or omit it. [RHEL 10 SELinux states and modes](https://docs.redhat.com/de/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes)
+Confirm `getenforce` reports Enforcing, then use the actual host profile (`rhel/10`, `almalinux/10`, `rocky/10`, or `oracle-linux/10`). Run setup `--plan` and `sudo` with `--apply`. A host already running and configured to start in Enforcing should report `selinux.reboot_required: false`. If setup requests a reboot, verify Enforcing again after reconnecting. Set the same profile ID in the build JSON and set `allow_selinux_permissive` to `false` or omit it. [RHEL 10 documentation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/) covers this under **Get started with SELinux → SELinux states and modes**.
 
 For formal qualification on either host, run the default `host-check` under the build user's account. Check `ready: true`, empty `warnings`, `selinux.mode: "Enforcing"`, `selinux.permissive_used: false`, KVM, firmware, and the selected network backend. Verify `selinux.permissive_used_in_run: false` in `host-evidence.json` for each new EC2 acceptance run. Record native DNF5 results on the AL2027 preview independently.
 

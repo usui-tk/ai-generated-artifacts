@@ -24,10 +24,6 @@ setup() {
     # Neither the synthetic inputs nor the generated work tree belong to the checkout.
     mkdir "$STAGE" "$ROOT/spy"
     cp -a -- "$CLI" "$PROJECT"/{config,guest,lib,profiles,tools} "$STAGE/"
-    local host
-    for host in amazon-linux-2023 oracle-linux-10; do
-        jq '.paths.qemu_system=[]' "$PROJECT/profiles/$host/host.json" > "$STAGE/profiles/$host/host.json"
-    done
     mv "$ROOT/bin/aws" "$ROOT/spy/aws"
     cp -p "$BATS_TEST_DIRNAME/aws_mock_smoke.py" "$ROOT/spy/smoke"
     ln -sf -- "$PROJECT/tests/lib/builder-mock-automation-qemu.sh" "$ROOT/bin/qemu-system-x86_64"
@@ -271,15 +267,49 @@ function test_chain_host_check_assesses_both_builders_before_media_and_distingui
     run --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
     if [[ $status != 0 ]]; then printf '%s\n%s\n' "$stderr" "$output"; return 1; fi
     jq -e '.ready and .selinux.permissive_used and .nested_kvm.passed and .nested_kvm.uid==1001
-        and .nested_kvm.ec2.verified and .nested_kvm.runtime.nvme_read_bytes==4096' <<< "$output"
+        and .nested_kvm.ec2.verified and .nested_kvm.runtime.nvme_read_bytes==4096
+        and .nested_kvm.vendor_support=="not-assessed" and .warnings==["selinux-permissive-allowed"]' <<< "$output"
     chain_host ol10-azure4 ami-00000000000000001
     run -0 --separate-stderr chain_host_check oracle-linux/10
     jq -e '.ready and .nested_kvm.passed and .nested_kvm.ec2.nested_virtualization=="enabled"
         and .nested_kvm.vendor_support=="nested-kvm-not-supported-by-oracle"
+        and .warnings==[.nested_kvm.vendor_support]
         and .nested_kvm.runtime.kvm_enabled and .nested_kvm.cpu_extension=="vmx"
         and .selinux.permissive_used==false' <<< "$output"
-    [[ $stderr == *'Oracle excludes nested KVM'* ]]
+    [[ $stderr == *'nested-kvm-not-supported-by-oracle'* ]]
     chain_no_publication
+}
+
+# bats test_tags=regression,builder,aws
+function test_chain_kvm_vendor_advisory_uses_profile_policy { #@test
+    local profile="$STAGE/profiles/rhel-10/host.json"
+    chain_host ol10-azure4 ami-00000000000000001
+    printf 'ID=rhel\nVERSION_ID="10.1"\n' > "$OS_RELEASE"
+    run -0 --separate-stderr chain_host_check rhel/10
+    jq -e '.ready and .nested_kvm.passed and .nested_kvm.vendor_support=="aws-l0-not-tested-by-red-hat"
+        and .warnings==[.nested_kvm.vendor_support]' <<< "$output"
+    [[ $stderr == *'aws-l0-not-tested-by-red-hat'* ]]
+
+    jq '.nested_vendor_warning=false' "$profile" > "$profile.tmp"
+    mv "$profile.tmp" "$profile"
+    run -0 --separate-stderr chain_host_check rhel/10
+    jq -e '.ready and .nested_kvm.vendor_support=="aws-l0-not-tested-by-red-hat"
+        and .warnings==[]' <<< "$output"
+    [[ $stderr != *'aws-l0-not-tested-by-red-hat'* ]]
+    chain_no_publication
+}
+
+# bats test_tags=regression,builder,aws
+function test_chain_kvm_rejects_forced_selinux_boot_arguments { #@test
+    local override
+    chain_host al2023-ol10
+    for override in selinux=0 enforcing=0; do
+        printf 'ec2_host_kernel_args() { echo "ro %s console=ttyS0"; }\n' "$override" >> "$STAGE/lib/ec2-host.sh"
+        run '!' --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
+        jq -e '.ready==false and .nested_kvm.passed==false and .nested_kvm.runtime==null
+            and .nested_kvm.ec2==null and (.blockers|index("kvm-selinux-boot-override")!=null)' <<< "$output"
+        [[ ! -f $ROOT/bin/process.json && ! -e $ROOT/aws.json && ! -e $ROOT/requests ]]
+    done
 }
 
 # bats test_tags=regression,builder,aws
@@ -291,6 +321,16 @@ function test_chain_kvm_disabled_stops_host_check_and_build_before_media { #@tes
         and (.blockers | index("kvm-not-enabled")!=null)' <<< "$output"
     run '!' --separate-stderr chain_build --preset al2023-ol10 --run-id failed-kvm --allow-selinux-permissive
     [[ $stderr == *'kvm-not-enabled'* ]]
+
+    # The wrapper must not accept a malformed worker diagnostic as a valid blocker.
+    cat > "$STAGE/lib/kvm_probe.py" <<'BAD_WORKER'
+import json
+print(json.dumps({"passed": False, "blocker": "kvm-not-enabled\n"}))
+raise SystemExit(1)
+BAD_WORKER
+    run '!' --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
+    jq -e '.ready==false and .nested_kvm.runtime.blocker=="kvm-worker-failed"
+        and (.blockers|index("kvm-worker-failed")!=null)' <<< "$output"
     chain_no_publication
 }
 
@@ -322,4 +362,29 @@ function test_chain_static_host_check_stays_offline_and_nested_checks_fail_close
     run '!' --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
     jq -e '.ready==false and (.blockers|index("kvm-nonroot-user-required")!=null)' <<< "$output"
     [[ ! -f $ROOT/bin/process.json && ! -e $ROOT/aws.json && ! -e $ROOT/requests ]]
+}
+
+# bats test_tags=regression,builder,automation,aws
+function test_chain_first_host_permission_never_requires_permissive { #@test
+    chain_host al2023-ol10
+    run '!' --separate-stderr chain_build --preset al2023-ol10 --run-id no-opt-in
+    [[ $status != 0 && $stderr == *selinux-not-enforcing* && ! -s $ROOT/requests ]]
+    export MOCK_SELINUX_MODE=Enforcing
+    run -0 --separate-stderr chain_build --preset al2023-ol10 --run-id default-mode
+    jq -e '.ec2_host.selinux_mode=="Enforcing" and .selinux.mode=="Enforcing"
+        and .selinux.permissive_used==false and .selinux.permissive_used_in_run==false
+        and .selinux.permissive_allowed==false' <<< "$output"
+}
+
+# bats test_tags=regression,builder,automation,aws
+function test_chain_first_host_records_enforcing_even_when_permissive_allowed { #@test
+    chain_host al2023-ol10
+    export MOCK_SELINUX_MODE=Enforcing
+    run -0 --separate-stderr chain_build --preset al2023-ol10 --run-id optional-mode --allow-selinux-permissive
+    jq -e '.ec2_host.selinux_mode=="Enforcing" and .selinux.mode=="Enforcing"
+        and .selinux.permissive_used==false and .selinux.permissive_used_in_run==false
+        and .selinux.permissive_allowed==true' <<< "$output"
+    export MOCK_SELINUX_MODE=Permissive
+    run '!' --separate-stderr chain_build --preset al2023-ol10 --run-id optional-mode --allow-selinux-permissive
+    [[ $stderr == *'Recorded EC2 host identity changed'* ]]
 }
