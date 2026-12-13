@@ -28,6 +28,20 @@
       "action": "map",
       "target": "systemd-sysusers.x86_64",
       "reason": "Use the native VM package that provides systemd-sysusers and owns the application file."
+    },
+    {
+      "name": "coreutils-single",
+      "arch": "x86_64",
+      "action": "map",
+      "target": "coreutils.x86_64",
+      "reason": "Keep the full coreutils package installed by the VM Kickstart. The single-binary variant conflicts with it."
+    },
+    {
+      "name": "libcurl-minimal",
+      "arch": "x86_64",
+      "action": "map",
+      "target": "libcurl.x86_64",
+      "reason": "Keep the full libcurl from the ISO. The minimal library conflicts with the installed VM package."
     }
   ]
 }

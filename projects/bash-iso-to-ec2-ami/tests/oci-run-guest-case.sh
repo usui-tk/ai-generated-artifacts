@@ -92,20 +92,24 @@ kit=''
 trap 'rm -rf -- "$transaction_assets"; if [[ -n $kit ]]; then rm -rf -- "$kit"; fi' EXIT
 install -m 0644 -- "$profile/"* "$project/guest/oci-rpm-policy.sh" "$project/guest/oci-rpm-install.sh" "$transaction_assets/"
 if [[ $profile_id == azure-linux/4.0 ]]; then
-    # The disposable OCI starts with the container identity. The ISO starts
-    # with the VM identity, so qualify the transaction against that layout.
+    # Prepare all VM equivalents, including full utilities and libraries.
+    # The container identity requires the container release package, so swap
+    # the identity first, independent of the order in the resolved policy.
     # shellcheck source=../guest/oci-rpm-install.sh
     source "$project/guest/oci-rpm-install.sh"
     oci_rpm_resolve "$transaction_assets" "$profile_id" "$transaction_assets" "${package_manager[@]}"
-    for original in azurelinux-release-identity-container.noarch azurelinux-release-container.noarch \
-        systemd-standalone-sysusers.x86_64; do
+    mapped_sources=$(jq -er '
+        [.decisions[] | select(.action == "map") | .source.identity]
+        | sort_by(. != "azurelinux-release-identity-container.noarch") | .[]
+    ' "$transaction_assets/oci-rpm-resolved.json") || failed 'missing Azure Linux VM package mappings'
+    while IFS= read -r original; do
         replacement=$(jq -er --arg original "$original" '
             first(.decisions[] | select(.source.identity == $original and .action == "map") | .target) as $target
             | .packages[] | select(.identity == $target) | .nevra
         ' "$transaction_assets/oci-rpm-resolved.json") || failed "missing VM equivalent for $original"
         "${package_manager[@]}" -y --best swap "$original" "$replacement" ||
             failed "cannot prepare the disposable OCI for VM package provisioning: $original"
-    done
+    done <<< "$mapped_sources"
 fi
 transaction_script=${repository_install[1]##*/}
 "${repository_install[0]}" "$transaction_assets/$transaction_script" "${repository_install[@]:2}"

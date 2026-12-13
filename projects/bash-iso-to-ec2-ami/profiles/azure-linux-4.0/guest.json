@@ -1,7 +1,7 @@
 {
   "id": "azure-linux/4.0",
   "media": {
-    "sha256": "0b2f198fe663ed2db07deacc103e70ffb6c90884f38c730346886c07d84d519e",
+    "sha256": "e895e7b957b89d5eeb9d467e1521dab329e0ed23a7009de105206ce9719e34d0",
     "source_url": "https://aka.ms/azurelinux-4-x86_64-iso",
     "verification": {
       "checksum_url": "https://aka.ms/azurelinux-4-x86_64-iso-checksum",
@@ -9,7 +9,7 @@
       "key_file": "azure-linux-4-signing-key.asc",
       "key_fingerprint": "2BC94FFF7015A5F28F1537AD0CD9FED33135CE90",
       "filename": "AzureLinux-4-x86_64.iso",
-      "size_bytes": 970665984
+      "size_bytes": 970461184
     }
   },
   "vm": {

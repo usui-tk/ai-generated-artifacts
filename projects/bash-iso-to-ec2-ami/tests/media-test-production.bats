@@ -602,3 +602,19 @@ LAUNCHER
     [[ $status -ne 0 ]]
     [[ $stderr == *'localhost port'* ]]
 }
+
+function test_azure_signed_metadata_matches_the_approved_installation_image { #@test
+    require_media_tools gpg jq
+    local file="$SIGNED_FIXTURES/media-fixture-azure-linux-4.sha256"
+    run_timed 20 "$PROJECT/tools/fetch-iso.sh" --profile azure-linux/4.0 --check-source \
+        --checksum "$file" --signature "$file.asc"
+    [[ $status == 0 ]]
+    jq -e '.status=="signed-source-verified" and .profile_id=="azure-linux/4.0"
+        and .signer_fingerprint=="2BC94FFF7015A5F28F1537AD0CD9FED33135CE90"
+        and .sha256=="e895e7b957b89d5eeb9d467e1521dab329e0ed23a7009de105206ce9719e34d0"
+        and .size_bytes==970461184 and .path==null' <<< "$output" >/dev/null
+    sed 's/AzureLinux-4-/OtherLinux-4-/' "$file" > "$BATS_TEST_TMPDIR/modified"
+    run_timed 20 "$PROJECT/tools/fetch-iso.sh" --profile azure-linux/4.0 --check-source \
+        --checksum "$BATS_TEST_TMPDIR/modified" --signature "$file.asc"
+    [[ $status != 0 && $stderr == *'signature is invalid'* ]]
+}

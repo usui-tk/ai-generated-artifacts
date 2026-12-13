@@ -9,6 +9,7 @@
     "arch": "x86_64"
   },
   "package_manager": "dnf",
+  "coreutils_alternate": "coreutils-single",
   "packages": [
     "bash",
     "coreutils",

@@ -44,6 +44,10 @@ CONFIG
     # The RPM spy looks up its final argument in the fake package database.
     # shellcheck disable=SC2016
     mock_cmd rpm '
+        if [[ $1 == -qf ]]; then
+            printf "%s\n" "${SETUP_TEST_CORE_OWNER:-coreutils-single}"
+            exit 0
+        fi
         package=${!#}
         grep -qxF -- "$package" "$SETUP_TEST_ROOT/installed-packages"
     '
@@ -361,7 +365,7 @@ PROFILES
                 printf 'Expected rejection of %s (jq needs installation: %s)\n' "$name" "$SETUP_TEST_NEEDS_JQ" >&2
                 return 1
             fi
-            if [[ $name == *-trailing-lf || $name == vendor-* ]]; then
+            if [[ $name == *-trailing-lf || $name == coreutils-* || $name == vendor-* ]]; then
                 expected_error='Invalid build-host profile:'
                 if [[ $SETUP_TEST_NEEDS_JQ == true ]]; then expected_error='Invalid host setup profile'; fi
                 if [[ $stderr != *"$expected_error"* ]]; then
@@ -382,6 +386,13 @@ unsafe-id|.id+="\n"
 unsafe-package-manager|.package_manager="rpm"
 malformed-version|.os.version_major=["2023"]
 missing-packages|.packages=[]
+coreutils-null|.coreutils_alternate=null
+coreutils-any|.coreutils_alternate="bash"
+coreutils-array|.coreutils_alternate=["coreutils-single"]
+coreutils-trailing-lf|.coreutils_alternate="coreutils-single\n"
+coreutils-not-required|.packages-=["coreutils"]
+coreutils-both-required|.packages+=["coreutils-single"]
+coreutils-aws|.aws_cli.package="coreutils-single"
 unsafe-package|.packages[0]="--setopt=x"
 package-trailing-lf|.packages[0]+="\n"
 unsafe-optional-package|.optional_packages=["bad\nname"]
@@ -547,9 +558,20 @@ setup_model_fixtures() {
         cat > "$cli" <<'MODEL'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$*" == '--no-cli-pager --no-sign-request --region us-east-1 ec2 run-instances --generate-cli-skeleton input' ]]
 [[ $AWS_EC2_METADATA_DISABLED == true && $AWS_SHARED_CREDENTIALS_FILE == /dev/null ]]
 [[ $AWS_CONFIG_FILE == /dev/null && -z ${AWS_ACCESS_KEY_ID:-} && -z ${AWS_PROFILE:-} ]]
+if [[ $1 == --version ]]; then echo 'aws-cli/2.38.0 Python/3.9'; exit 0; fi
+if [[ ${5:-} == s3api ]]; then
+    [[ "$*" == "--no-cli-pager --no-sign-request --region us-east-1 s3api $6 --generate-cli-skeleton input" ]]
+    echo "${0##*/} s3api $6" >> "${0%/*}/calls"
+    if [[ -e $0.$6 ]]; then cat -- "$0.$6"; exit 0; fi
+    echo '{"Bucket":"","Key":"","ExpectedBucketOwner":"","Body":"","ChecksumMode":"","IfNoneMatch":"",
+        "ChecksumAlgorithm":"","ChecksumSHA256":"","ChecksumType":"","Metadata":{},"MpuObjectSize":0,
+        "MultipartUpload":{"Parts":[{"ETag":"","PartNumber":1,"ChecksumSHA256":""}]},
+        "UploadId":"","PartNumber":1,"Prefix":"","MaxUploads":0}'
+    exit 0
+fi
+[[ "$*" == '--no-cli-pager --no-sign-request --region us-east-1 ec2 run-instances --generate-cli-skeleton input' ]]
 printf '%s\n' "${0##*/}" >> "${0%/*}/calls"
 cat -- "$0.json"
 MODEL
@@ -762,4 +784,80 @@ function test_setup_kvm_user_rejects_failed_inconsistent_or_unreadable_checks { 
         fi
     done
     [[ $(grep -c '^delegate-kvm ' "$MOCK_LOG") == 9 ]]
+}
+
+function test_setup_honors_verified_single_provider_with_and_without_jq { #@test
+    printf '%s\n' coreutils-single > "$SETUP_TEST_ROOT/installed-packages"
+    local operation
+    for operation in --plan --apply; do
+        SETUP_TEST_NEEDS_JQ=true
+        run_setup --host-profile amazon-linux/2023 "$operation" --allow-selinux-permissive
+        [[ $status -eq 0 ]]
+        jq -e '.coreutils_provider=="coreutils-single"' <<< "$output"
+        if [[ $operation == --plan ]]; then assert_no_mock_calls '^dnf '; fi
+    done
+    grep -qxF qemu-kvm "$SETUP_TEST_ROOT/installed-packages"
+    grep -qxF awscli-2 "$SETUP_TEST_ROOT/installed-packages"
+    assert_no_mock_calls '^dnf .* (coreutils|coreutils-single)( |$)|swap|allowerasing'
+    [[ $(grep -c '^rpm -qf .*[/]stat$' "$MOCK_LOG") -ge 3 ]]
+}
+
+function test_setup_rejects_wrong_single_owner_before_install { #@test
+    printf '%s\n' coreutils-single > "$SETUP_TEST_ROOT/installed-packages"
+    export SETUP_TEST_CORE_OWNER=unexpected
+    SETUP_TEST_NEEDS_JQ=true
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -ne 0 && $stderr == *'coreutils-single is unusable'* ]]
+    assert_no_mock_calls '^dnf |^restorecon |^provision-kvm '
+}
+
+function test_setup_installs_missing_full_provider_and_prefers_it { #@test
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -eq 0 ]]
+    jq -e '.coreutils_provider=="coreutils"' <<< "$output"
+    grep -qxF coreutils "$SETUP_TEST_ROOT/installed-packages"
+    printf '%s\n' coreutils-single >> "$SETUP_TEST_ROOT/installed-packages"
+    : > "$MOCK_LOG"
+    run_setup --host-profile amazon-linux/2023 --apply --allow-selinux-permissive
+    [[ $status -eq 0 ]]
+    jq -e '.coreutils_provider=="coreutils"' <<< "$output"
+    assert_no_mock_calls '^dnf .*install |^rpm -qf |^rpm .*coreutils-single$'
+}
+
+function test_setup_does_not_substitute_without_profile_opt_in { #@test
+    select_rhel_host
+    printf '%s\n' coreutils-single > "$SETUP_TEST_ROOT/installed-packages"
+    run_setup --host-profile rhel/10 --apply
+    [[ $status -eq 0 ]]
+    grep -qxF coreutils "$SETUP_TEST_ROOT/installed-packages"
+    assert_no_mock_calls '^rpm -qf |^rpm .*coreutils-single$'
+}
+
+function test_setup_kvm_checks_primary_s3_model_before_companion_can_hide_legacy_rpm { #@test
+    setup_model_fixtures
+    echo '{}' > "$SETUP_TEST_ROOT/native-cli.complete-multipart-upload"
+    run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user --aws-cli-fixtures "$AWS_FIXTURES"
+    [[ $status -ne 0 && $stderr == *'Publishing CLI failed offline S3'* && $stderr == *'MpuObjectSize'* ]]
+    grep -qxF 'zip-cli' "$MOCK_LOG"
+    grep -qxF 'native-cli s3api complete-multipart-upload' "$MOCK_LOG"
+    assert_no_mock_calls '^(provision-kvm|delegate-kvm|zip-cli s3api)'
+}
+
+function test_setup_kvm_s3_checks_fail_closed_on_duplicate_skeleton { #@test
+    setup_model_fixtures
+    cp -- "$SETUP_TEST_ROOT/zip-cli.json" "$SETUP_TEST_ROOT/native-cli.json"
+    printf '{}\n{}\n' > "$SETUP_TEST_ROOT/native-cli.put-object"
+    run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user
+    [[ $status -ne 0 && $stderr == *'put-object'* && $stderr == *'Publishing CLI failed offline S3'* ]]
+    assert_no_mock_calls '^(provision-kvm|delegate-kvm)'
+}
+
+function test_setup_kvm_checks_signed_zip_s3_model_when_no_rpm_is_available { #@test
+    setup_model_fixtures
+    SETUP_TEST_CATALOG=absent
+    run_setup --host-profile oracle-linux/10 --apply --kvm-user cloud-user --aws-cli-fixtures "$AWS_FIXTURES"
+    [[ $status -eq 0 ]]
+    jq -e '.aws_cli.verified_source=="official-zip-verified" and .status=="ready"' <<< "$output"
+    grep -qxF 'zip-cli s3api complete-multipart-upload' "$MOCK_LOG"
+    assert_no_mock_calls '^native-cli'
 }

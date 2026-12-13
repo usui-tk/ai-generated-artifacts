@@ -93,7 +93,7 @@ function test_azure_repository_resolves_exact_running_kernel_and_devel { #@test
         "$root/results/repository-install.json"
     grep -Fq -- ' azurelinux-release-0:9.9-99.vmfixture.noarch' "$root/dnf.calls"
     ! grep -Fq -- ' azurelinux-release-container.noarch' "$root/dnf.calls"
-    jq -e '.counts == {inventory:81,include:78,map:3,exclude:0,installed:81}' "$root/results/oci-rpm-install.json"
+    jq -e '.counts == {inventory:81,include:76,map:5,exclude:0,installed:81}' "$root/results/oci-rpm-install.json"
 }
 
 # bats test_tags=regression,builder,azure-linux,repository

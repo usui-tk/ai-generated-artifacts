@@ -24,6 +24,7 @@ setup_usage() {
         '  --apply  Install missing packages and configure SELinux Enforcing by default.' \
         '  --kvm-user NAME  On apply, load the KVM module and grant local kvm membership if needed.' \
         '                   Verify EC2 and boot OVMF on KVM as NAME. Implies --require-nested-cli.' \
+        '                   Check the publishing CLI S3 model offline before KVM provisioning.' \
         '  --allow-selinux-permissive  Prepare an active Permissive host for diagnostics with a warning.' \
         '  --require-nested-cli  Check the EC2 nested model offline. On apply, upgrade only the CLI RPM' \
         '                        if needed, then use a side-by-side signed ZIP if allowed and required.' \
@@ -107,7 +108,7 @@ setup_profile_fields() {
             .id, .status, .os.id, (.os.version_major | tostring), .os.arch,
             .package_manager, .aws_cli.strategy,
             (if .aws_cli.strategy == "native-awscli2" then .aws_cli.package else "" end),
-            (.aws_cli.alternate.strategy // ""), (.packages | tojson)
+            (.aws_cli.alternate.strategy // ""), (.packages | tojson), (.coreutils_alternate // "none")
         ' "$HOST_PROFILE"
         return
     fi
@@ -166,6 +167,11 @@ def profile_fields(profile):
         and distro.get("arch") == "x86_64"
         and profile.get("package_manager") in ("dnf", "dnf5")
         and list_matches(packages, package_pattern)
+        and ("coreutils_alternate" not in profile or (
+            profile["coreutils_alternate"] == "coreutils-single"
+            and "coreutils" in packages and "coreutils-single" not in packages
+            and aws.get("package") not in ("coreutils", "coreutils-single")
+        ))
         and list_matches(optional_list(profile, "optional_packages"), package_pattern)
         and (profile["status"] == "unavailable" or packages)
         and selinux.get("required_mode") == "enforcing"
@@ -185,7 +191,7 @@ def profile_fields(profile):
     return (
         profile["id"], profile["status"], distro["id"], major, distro["arch"],
         profile["package_manager"], strategy, package, "" if alternate is None else alternate["strategy"],
-        json.dumps(packages, separators=(",", ":")),
+        json.dumps(packages, separators=(",", ":")), profile.get("coreutils_alternate", "none"),
     )
 
 
@@ -206,6 +212,11 @@ setup_report() {
     # All interpolated values are fixed enumerations, validated manifest identifiers, or pre-encoded JSON.
     printf '{"operation":"%s","status":"%s","profile_id":"%s","package_manager":"%s","packages":%s,' \
         "$operation" "$status" "$profile_id" "$manager" "$packages"
+    if [[ ${22} == none ]]; then
+        printf '"coreutils_provider":null,'
+    else
+        printf '"coreutils_provider":"%s",' "${22}"
+    fi
     printf '"iso_acquisition_commands":["curl","gpg"],'
     printf '"verify_default_kernel":%s,"default_kernel_verified":%s,' "${18}" "${19}"
     printf '"nested_kvm":%s,' "${20}"
@@ -364,6 +375,25 @@ setup_apply_aws_cli() {
     printf '%s %s %s\n' "$source" "$nested" "$upgrade"
 }
 
+# A companion ZIP for DescribeInstances cannot add S3 fields to a native publisher.
+setup_check_publish_models() {
+    local evidence cli report
+    case "$1" in
+        native-rpm-verified) evidence=$(setup_verified_native_cli "$2") || return 1 ;;
+        official-zip-verified) evidence=$(aws_cli_zip_probe) || return 1 ;;
+        *) die 'Unknown AWS CLI publishing source.' ;;
+    esac
+    cli=$(jq -ser 'select(length==1) | .[0] | select(.ready==true)
+        | .resolved_path | strings | select(startswith("/"))' <<<"$evidence") ||
+        die 'Cannot identify the verified publishing CLI.'
+    if ! report=$(bash "$TOOL_ROOT/tools/check-awscli-model.sh" --s3-only "$cli") ||
+        ! jq -se 'length==1 and (.[0] | .ready==true and .requests_sent==false and .checked>0)' <<<"$report" >/dev/null; then
+        jq -r '.operations[]? | select(.ready != true) | [.operation, .missing_fields[]] | join(" ")' \
+            <<<"$report" >&2 || :
+        die 'Publishing CLI failed offline S3 model checks. Update the CLI through the host repository or use a current host image. The EC2 companion cannot replace the publisher.'
+    fi
+}
+
 setup_evaluate_kvm() {
     local user=$1 profile=$2 allow=$3 preparation report uid rc=0
     local -a check=("$TOOL_ROOT/build-iso-to-ec2-ami.sh" host-check --host-profile "$profile" --verify-nested-kvm)
@@ -400,7 +430,7 @@ setup_main() {
     local profile_id='' operation='' fixtures='' config runtime configured cmdline os version arch bootstrap
     local manager strategy package alternate packages entry aws_source=not-checked
     local require_nested=false nested_model=not-checked cli_selection rpm_upgrade_requested=false
-    local verify_kernel=false kernel_verified=null
+    local verify_kernel=false kernel_verified=null coreutils_provider=none
     local kvm_user='' KVM_RESULT='{"requested":false,"user":null,"provisioning":null,"assessment":null,"blockers":[]}'
     local reboot=false needs_change=false changed=false status=planned
     local permissive_allowed=false permissive_used=false
@@ -454,7 +484,7 @@ setup_main() {
     HOST_PROFILE=$(host_profile_path "$profile_id") || exit 1
     bootstrap=$(setup_profile_fields) || die 'Cannot read the host profile.'
     mapfile -t profile <<<"$bootstrap"
-    [[ ${#profile[@]} == 10 && ${profile[0]} == "$profile_id" ]] || die 'Host profile ID does not match its directory.'
+    [[ ${#profile[@]} == 11 && ${profile[0]} == "$profile_id" ]] || die 'Host profile ID does not match its directory.'
     [[ ${profile[1]} != unavailable ]] || die "Host profile unavailable: $profile_id"
     os=$(setup_os_value ID || :)
     version=$(setup_os_value VERSION_ID || :)
@@ -489,6 +519,10 @@ setup_main() {
     esac
     if [[ $configured != enforcing && $permissive_used == false ]]; then needs_change=true; fi
 
+    if [[ ${profile[10]} == coreutils-single ]] && command -v rpm >/dev/null; then
+        coreutils_provider=$(host_coreutils_provider "${profile[10]}") ||
+            die 'Installed coreutils-single is unusable. Inspect command ownership before changing packages.'
+    fi
     if [[ $operation == apply ]]; then
         if [[ $verify_kernel == true ]]; then setup_check_default_kernel; fi
         if ! command -v jq >/dev/null; then
@@ -498,6 +532,7 @@ setup_main() {
         host_validate_profile
         mapfile -t required < <(jq -r --arg aws "$package" '.packages[] | select(. != $aws)' "$HOST_PROFILE")
         for entry in "${required[@]}"; do
+            if [[ $entry == coreutils && $coreutils_provider == coreutils-single ]]; then continue; fi
             rpm -q -- "$entry" >/dev/null 2>&1 || missing+=("$entry")
         done
         if (( ${#missing[@]} > 0 )); then
@@ -506,10 +541,16 @@ setup_main() {
         for entry in "${missing[@]}"; do
             rpm -q -- "$entry" >/dev/null 2>&1 || die "Required host RPM is still missing: $entry"
         done
+        if [[ ${profile[10]} == coreutils-single ]]; then
+            coreutils_provider=$(host_coreutils_provider "${profile[10]}") ||
+                die 'Installed coreutils-single failed verification after package setup.'
+            [[ $coreutils_provider != none ]] || die 'Missing coreutils provider after package setup.'
+        fi
         # The official ISO acquisition route needs HTTPS and signature verification.
         setup_install_command_providers "$manager" curl gpg
         cli_selection=$(setup_apply_aws_cli "$manager" "$strategy" "$package" "$alternate" "$fixtures" "$require_nested") || exit 1
         read -r aws_source nested_model rpm_upgrade_requested <<<"$cli_selection"
+        if [[ -n $kvm_user ]]; then setup_check_publish_models "$aws_source" "$package" || exit 1; fi
         if [[ $needs_change == true ]]; then
             [[ $(setup_configured_mode "$config") == "$configured" ]] || die 'SELinux configuration changed during setup. Retry.'
             setup_persist_enforcing "$config" || exit 1
@@ -537,7 +578,7 @@ setup_main() {
     fi
     setup_report "$operation" "$status" "$profile_id" "$manager" "$packages" "$strategy" "$package" "$aws_source" \
         "$runtime" "$configured" "$needs_change" "$changed" "$reboot" "$permissive_allowed" "$permissive_used" \
-        "$require_nested" "$nested_model" "$verify_kernel" "$kernel_verified" "$KVM_RESULT" "$rpm_upgrade_requested"
+        "$require_nested" "$nested_model" "$verify_kernel" "$kernel_verified" "$KVM_RESULT" "$rpm_upgrade_requested" "$coreutils_provider"
     [[ $status != kvm-failed ]]
 }
 

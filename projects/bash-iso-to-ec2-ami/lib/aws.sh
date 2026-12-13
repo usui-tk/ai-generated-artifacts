@@ -425,7 +425,7 @@ aws_snapshot_tag() {
 
 aws_snapshot_tags_match() {
     jq -e --argjson tags "$2" --arg id "$AWS_SNAPSHOT_ID" --arg owner "$AWS_RUN_ACCOUNT" '
-        .Snapshots | length == 1 and .[0] as $snapshot |
+        .Snapshots | .[0] as $snapshot | length == 1 and
         $snapshot.SnapshotId == $id and $snapshot.OwnerId == $owner and $snapshot.State == "completed"
         and all($tags[]; . as $tag |
                 any($snapshot.Tags[]?; .Key == $tag.Key and .Value == $tag.Value))
@@ -459,7 +459,7 @@ aws_validate_image() {
         --arg name "$AWS_IMAGE_NAME" --arg snapshot "$AWS_SNAPSHOT_ID" --arg arch "$AWS_DISK_ARCH" \
         --arg boot "$AWS_DISK_BOOT" --argjson ena "$AWS_DISK_ENA" \
         --arg imds "$AWS_IMAGE_IMDS" --arg tpm "$AWS_IMAGE_TPM" '
-        .Images | length == 1 and .[0] as $i |
+        .Images | .[0] as $i | length == 1 and
         $i.ImageId == $id and $i.Name == $name and $i.OwnerId == $account
         and $i.Public == false and $i.Architecture == $arch and $i.VirtualizationType == "hvm"
         and $i.BootMode == $boot and ($i.EnaSupport // false) == $ena

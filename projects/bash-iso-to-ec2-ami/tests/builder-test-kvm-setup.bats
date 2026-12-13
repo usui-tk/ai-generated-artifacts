@@ -61,6 +61,7 @@ kvm_fixture() (
     }
     kvm_setup_device_number() { echo 10:232; }
     kvm_setup_device_stat() {
+        [[ $# == 1 && $1 == /dev/kvm ]] || return 1
         case $scenario in
             wrong-device) echo '10:200 0 36 660' ;;
             missing) return 1 ;;
@@ -194,4 +195,51 @@ function test_kvm_setup_delegates_host_check_in_clean_environment { #@test
     [[ $status -eq 0 && $output == delegated && -z $stderr ]]
     run --separate-stderr kvm_fixture check-command 'build.sh'
     [[ $status -ne 0 && $stderr == *'absolute executable path'* ]]
+}
+
+# Use a harmless Linux character device for the real stat format. Do not open it.
+function test_kvm_setup_reads_character_device_with_portable_stat { #@test
+    # shellcheck source=lib/kvm-setup.sh
+    source "$PROJECT/lib/kvm-setup.sh"
+    run -0 --separate-stderr kvm_setup_device_stat /dev/null
+    [[ $output == "1:3 $(stat -c '%u %g %a' -- /dev/null)" && -z $stderr ]]
+    ln -s /dev/null "$BATS_TEST_TMPDIR/link"
+    run '!' kvm_setup_device_stat "$BATS_TEST_TMPDIR/link"
+    [[ -z $output ]]
+    run '!' kvm_setup_device_stat "$CALLS"
+    [[ -z $output ]]
+}
+
+# Exercise the production formatter with a controlled stat implementation.
+# shellcheck disable=SC2329
+kvm_stat_fixture() (
+    local value=$1 rc=${2:-0}
+    # shellcheck source=lib/kvm-setup.sh
+    source "$PROJECT/lib/kvm-setup.sh"
+    stat() {
+        [[ $# == 4 && $1 == -c && $2 == '%t:%T %u %g %a' && $3 == -- && $4 == /dev/null ]] || return 91
+        printf '%s\n' "$value"
+        return "$rc"
+    }
+    kvm_setup_device_stat /dev/null
+)
+
+function test_kvm_setup_converts_hex_device_numbers_for_sysfs { #@test
+    run -0 kvm_stat_fixture 'a:e8 0 36 660'
+    [[ $output == '10:232 0 36 660' ]]
+    run -0 kvm_stat_fixture '00A:00E8 0 987 600'
+    [[ $output == '10:232 0 987 600' ]]
+    run -0 kvm_stat_fixture '10:08 123 456 640'
+    [[ $output == '16:8 123 456 640' ]]
+}
+
+function test_kvm_setup_rejects_bad_stat_even_with_success_exit { #@test
+    local row
+    for row in '?r:?r 0 36 660' 'a:gg 0 36 660' '-1:e8 0 36 660' '10000000a:e8 0 36 660' \
+            'a:e8 0 36' 'a:e8 0 36 668' 'a:e8 0 36 660 more' $'a:e8 0 36 660\nb:2 0 36 660'; do
+        run '!' kvm_stat_fixture "$row"
+        [[ -z $output ]]
+    done
+    run '!' kvm_stat_fixture 'a:e8 0 36 660' 1
+    [[ -z $output ]]
 }

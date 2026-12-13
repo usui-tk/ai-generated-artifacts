@@ -66,7 +66,14 @@ function test_oci_rpm_plan_maps_azure_container_identity_to_vm_packages { #@test
         .profile_id == "azure-linux/4.0" and .image == $image and .inventory_sha256 == $digest
         and .repositories == ["isoami-azurelinux-base"]
         and (.decisions | length) == 81 and (.requests | length) == 81
-        and ([.decisions[] | select(.action == "map")] | length) == 3
+        and ([.decisions[] | select(.action == "map")] | length) == 5
+        and any(.decisions[]; .source.identity == "libcurl-minimal.x86_64"
+            and .target == "libcurl.x86_64" and .action == "map" and (.reason | length) > 0)
+        and (.requests | index("libcurl-minimal.x86_64") == null)
+        and any(.decisions[]; .source.identity == "coreutils-single.x86_64"
+            and .target == "coreutils.x86_64" and .action == "map" and (.reason | length) > 0)
+        and (.requests | index("coreutils-single.x86_64") == null)
+        and (.requests | index("coreutils.x86_64") != null and index("libcurl.x86_64") != null)
         and any(.decisions[]; .source.name == "azurelinux-release-container" and .target == "azurelinux-release.noarch"
             and .action == "map" and (.reason | length) > 0)
         and any(.decisions[]; .source.name == "azurelinux-release-identity-container"
@@ -156,7 +163,7 @@ function test_oci_rpm_verify_binds_resolved_nevra_and_explains_all_rows { #@test
     digest=$(sha256sum < "$work/resolved.json")
     jq -e --arg digest "${digest%% *}" '
         .schema == 1 and .profile_id == "azure-linux/4.0" and .resolved_sha256 == $digest
-        and .counts == {inventory:81,include:78,map:3,exclude:0,installed:81}
+        and .counts == {inventory:81,include:76,map:5,exclude:0,installed:81}
         and (.decisions | length) == 81 and (.resolved | length) == 81
     ' <<< "$output"
 }

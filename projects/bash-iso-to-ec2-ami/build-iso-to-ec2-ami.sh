@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TOOL_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TOOL_ROOT
-readonly TOOL_VERSION=0.18.1
+readonly TOOL_VERSION=0.18.3
 
 usage() {
     cat <<'USAGE'
@@ -1072,6 +1072,9 @@ main() {
             die "$COMMAND requires --host-profile ID"
         load_host_profile "$HOST_PROFILE_ARG"
         VM_FIRMWARE=uefi
+        # Standalone checks always exercise the selected profile and its repository network.
+        unset OVMF_CODE OVMF_VARS
+        EC2_PRESET=false REPOSITORY_UPDATES=true
         if [[ $COMMAND == host-plan ]]; then host_plan "$ALLOW_SELINUX_PERMISSIVE"; else check_build_host; fi
         exit
     fi

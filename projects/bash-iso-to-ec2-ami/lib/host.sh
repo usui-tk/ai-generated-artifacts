@@ -45,6 +45,11 @@ host_validate_profile() {
         and .os.arch == "x86_64"
         and (.package_manager | IN("dnf", "dnf5"))
         and (.packages | type == "array" and all(.[]; rpm_name))
+        and ((has("coreutils_alternate") | not) or (
+            .coreutils_alternate == "coreutils-single"
+            and (.packages | index("coreutils") != null and index("coreutils-single") == null)
+            and (.aws_cli.package | IN("coreutils", "coreutils-single") | not)
+        ))
         and ((.optional_packages // []) | type == "array" and all(.[]; rpm_name))
         and (.status == "unavailable" or (.packages | length > 0))
         and .selinux.required_mode == "enforcing"
@@ -66,6 +71,26 @@ host_validate_profile() {
     ' "$HOST_PROFILE" >/dev/null || die "Invalid build-host profile: $HOST_PROFILE"
 }
 
+# Only an explicitly enabled, already installed provider may replace the
+# logical requirement. An unusable installed alternate must not trigger a swap.
+host_coreutils_provider() {
+    local tool path owner
+    if rpm -q -- coreutils >/dev/null 2>&1; then
+        printf '%s\n' coreutils
+    elif [[ $1 == coreutils-single ]] && rpm -q -- coreutils-single >/dev/null 2>&1; then
+        for tool in stat realpath sha256sum readlink id mktemp timeout truncate; do
+            path=$(type -P "$tool") || return 1
+            [[ -f $path && -x $path ]] || return 1
+            owner=$(rpm -qf --qf '%{NAME}\n' -- "$path" 2>/dev/null) || return 1
+            [[ $owner == coreutils-single ]] || return 1
+            "$path" --version >/dev/null 2>&1 || return 1
+        done
+        printf '%s\n' coreutils-single
+    else
+        printf '%s\n' none
+    fi
+}
+
 # Do not interpret the os-release file as shell code.
 host_os_value() {
     local key=$1 file=/etc/os-release line value
@@ -83,6 +108,20 @@ host_os_value() {
         return
     done < "$file"
     return 1
+}
+
+# A distribution can ship q35 and virtio support without PCI NVMe.
+# An unknown listing defers to the mandatory runtime test, never qualifies KVM.
+host_qemu_nvme_model() {
+    local devices
+    if ! devices=$(LC_ALL=C timeout -k 1s 5s "$1" -device help 2>&1) ||
+       ! grep -Eq '^[[:space:]]*name "[^"]+", bus ' <<< "$devices"; then
+        printf 'null\n'
+    elif grep -Eq '^[[:space:]]*name "nvme", bus PCI([,[:space:]]|$)' <<< "$devices"; then
+        printf 'true\n'
+    else
+        printf 'false\n'
+    fi
 }
 
 host_qemu_system() {
@@ -133,7 +172,8 @@ host_report() {
     local img_version='' vmdk_options vmdk_available=false aws_native='' aws_alternate=false aws_install_source=unavailable
     local aws_probe=null aws_zip_probe=null aws_blocker aws_executable='' skip_package=''
     local firmware=${VM_FIRMWARE:-uefi} package nevra name packages='[]'
-    local network=null network_requirement=none
+    local nvme_model=null candidate
+    local network=null network_requirement=none coreutils_alternate coreutils_provider=none
     local -a blockers=() missing=() required_commands=() packaged=() entries=()
 
     if [[ -z ${HOST_PROFILE:-} ]]; then
@@ -226,7 +266,16 @@ host_report() {
     fi
     mapfile -t packaged < <(jq -r --arg skip "$skip_package" '.packages[] | select(. != $skip)' "$HOST_PROFILE")
     if command -v rpm >/dev/null 2>&1; then
+        coreutils_alternate=$(jq -r '.coreutils_alternate // ""' "$HOST_PROFILE")
         for package in "${packaged[@]}"; do
+            if [[ $package == coreutils ]]; then
+                if ! coreutils_provider=$(host_coreutils_provider "$coreutils_alternate"); then
+                    blockers+=(coreutils-alternate-unusable)
+                    coreutils_provider=none
+                elif [[ $coreutils_provider == coreutils-single ]]; then
+                    package=coreutils-single
+                fi
+            fi
             if nevra=$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' -- "$package" 2>/dev/null) && [[ -n $nevra ]]; then
                 entries+=("$(jq -cn --arg package "$package" --arg nevra "$nevra" '{name:$package,installed:true,nevra:$nevra}')")
             elif [[ $package == "$aws_native" && $aws_install_source == official-zip-verified ]]; then
@@ -267,6 +316,21 @@ host_report() {
         esac
     fi
     if system_qemu=$(host_qemu_system); then
+        if [[ $purpose == all && ( ${VERIFY_NESTED_KVM:-false} == true || ${EC2_PRESET:-false} == true ) ]]; then
+            nvme_model=$(host_qemu_nvme_model "$system_qemu")
+            if [[ $nvme_model == false ]]; then
+                # Consider only other executable paths explicitly approved by this profile.
+                while IFS= read -r candidate; do
+                    [[ -f $candidate && -x $candidate && ! $candidate -ef $system_qemu ]] || continue
+                    if [[ $(host_qemu_nvme_model "$candidate") == true ]]; then
+                        system_qemu=$candidate
+                        nvme_model=true
+                        break
+                    fi
+                done < <(jq -r '.paths.qemu_system[]?' "$HOST_PROFILE")
+                if [[ $nvme_model == false ]]; then blockers+=(qemu-nvme-model-unavailable); fi
+            fi
+        fi
         if system_qemu_version=$("$system_qemu" --version 2>&1) && [[ $system_qemu_version == QEMU* ]]; then
             if [[ $need_qemu == true ]]; then
                 network=$(qemu_network_capabilities "$system_qemu")
@@ -331,6 +395,7 @@ host_report() {
         --argjson identity "$identity" --arg mode "$selinux_mode" --argjson enabled "$selinux_enabled" --argjson packages "$packages" \
         --argjson allow_permissive "$allow_permissive" --argjson permissive_used "$permissive_used" \
         --argjson kvm "$kvm" --arg qemu "$system_qemu" --arg qemu_version "$system_qemu_version" \
+        --arg coreutils_provider "$coreutils_provider" --argjson nvme_model "$nvme_model" \
         --argjson network "$network" --arg network_requirement "$network_requirement" \
         --arg img_version "$img_version" --argjson vmdk "$vmdk_available" --argjson vmdk_checked "$need_vmdk" \
         --argjson aws_available "$aws_available" --argjson aws_v2 "$aws_v2" \
@@ -345,7 +410,8 @@ host_report() {
         selinux:{mode:$mode,enabled:$enabled,required_mode:"Enforcing",
                  permissive_allowed:$allow_permissive,permissive_used:$permissive_used},
         warnings:(if $permissive_used then ["selinux-permissive-allowed"] else [] end),
-        packages:$packages, commands:$commands, kvm_device_access:$kvm, qemu_system:$qemu, qemu_version:$qemu_version,
+        coreutils_provider:(if $coreutils_provider == "none" then null else $coreutils_provider end),
+        packages:$packages, commands:$commands, kvm_device_access:$kvm, qemu_system:$qemu, qemu_version:$qemu_version, qemu_nvme_model:$nvme_model,
         network:(($network // {}) + {required:$network_requirement}),
         qemu_img:{version:$img_version,stream_optimized_vmdk:(if $vmdk_checked then $vmdk else null end)},
         aws_cli:{available:$aws_available,v2:$aws_v2,version:$aws_version,install_evidence:$aws_install_source,
@@ -387,8 +453,9 @@ host_plan() {
         host:$report,
         provision:{
           rpm_install_argv:
-            (if .status == "unavailable" then []
-             else ["sudo",.package_manager,"install","--"] + .packages
+            (if .status == "unavailable" or ($report.blockers | index("coreutils-alternate-unusable")) then []
+             else ["sudo",.package_manager,"install","--"]
+               + (.packages | map(select(. != "coreutils" or $report.coreutils_provider != "coreutils-single")))
                + (if .aws_cli.strategy == "native-awscli2" and (.packages|index($profile.aws_cli.package)|not)
                   then [.aws_cli.package] else [] end)
              end),

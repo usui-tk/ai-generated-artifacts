@@ -65,6 +65,10 @@ A kernel argument of `selinux=0` or `enforcing=0` blocks even a plain `host-chec
 
 **1. Amazon Linux 2023 → Oracle Linux 10.3.** Use the local account that will run the build. Run these commands one at a time. Plan makes no changes. Apply checks EC2 and boots a disposable VM as the named user. If `nested_kvm.provisioning.relogin_required` is true, start a new login before the third command.
 
+Before applying changes on the first host, run `rpm -q coreutils coreutils-single` once and retain both messages, the exit code and setup stderr. A missing alternative can make the query return nonzero. Run the plan before adding jq. Setup accepts an installed `coreutils-single` on this profile after checking the RPM owner and execution of eight commands. Inspect `coreutils_provider` after apply. Do not force a package swap.
+
+For both hosts use a current host image or approved current repositories. Apply with `--kvm-user` checks ten S3 operations on the actual publishing CLI offline. An EC2-only companion cannot supply missing upload fields. The nested check also inspects the selected QEMU's PCI NVMe support. On `qemu-nvme-model-unavailable` stop on that host and review its QEMU package. Preserve the runtime KVM and firmware checks.
+
 ```bash
 ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
 sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive --kvm-user ec2-user
@@ -83,6 +87,8 @@ Require `status: ready` with `nested_kvm.assessment.passed: true` from apply, th
 Require exit 0, `success: true`, `ami_available: true` and `launch_permissions_verified: true`. Keep the returned `ami_id` and `run_id`. Launch a **new** builder from that exact image in the same account and Region with UEFI, Nested Virtualization, IMDSv2 required, a builder instance profile, and room for the next build. The source disk is 16 GiB. Check actual free space after root growth or mount a separate data volume. Connect as `cloud-user`. Host provisioning is a separate administrative operation. A smoke instance is not a builder.
 
 **2. That Oracle Linux host → Azure Linux 4.0.** Wait for initialization to finish and keep SELinux Enforcing. Use the same check sequence and log in again if group membership changed.
+
+After initialization on the second host, save `cloud-init status --long` once. Check the EC2 data source separately from completion.
 
 ```bash
 ./tools/setup-build-host.sh --host-profile oracle-linux/10 --plan --kvm-user cloud-user --verify-default-kernel
@@ -287,7 +293,7 @@ Use `plan` with the same configuration to check the ISO and host. Use `status` t
 | Official guest containers | `bash tests/oci-run-guest.sh --list` | Oracle and Azure matrix. See the test guide for the Photon native OCI component observations. [Container qualification](TESTING.md#official-guest-container-qualification) |
 | Image and guest qualification | EC2 build and smoke procedure | Explicit AWS execution with external evidence |
 
-The project is at the repository sandbox stage. Version 0.18.1 corrects first-host SELinux policy, vendor warnings and regression isolation. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
+The project is at the repository sandbox stage. Version 0.18.3 includes the GNU stat 8.32 fix, jq 1.8-compatible publication checks, an updated signed Azure Linux ISO pin and VM-specific package choices. Live Nested KVM and AWS qualification require evidence for the exact tested revision. [Verification status](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work and QEMU testing
 

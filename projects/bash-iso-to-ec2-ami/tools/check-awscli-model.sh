@@ -10,8 +10,10 @@ set -Eeuo pipefail
 umask 077
 export LC_ALL=C
 
-usage() { printf 'Usage: check-awscli-model.sh [/absolute/path/to/aws]\n'; }
+usage() { printf 'Usage: check-awscli-model.sh [--s3-only] [/absolute/path/to/aws]\n'; }
 if [[ ${1:-} == --help ]]; then usage; exit; fi
+s3_only=false
+if [[ ${1:-} == --s3-only ]]; then s3_only=true; shift; fi
 (( $# <= 1 )) || { usage >&2; exit 2; }
 cli=${1:-$(type -P aws || :)}
 [[ $cli == /* && -x $cli && -f $cli ]] || { printf 'An executable AWS CLI path is required.\n' >&2; exit 2; }
@@ -26,10 +28,11 @@ version=$("${offline[@]}" --version)
 
 # The CLI builds the input skeleton locally. No request or credential provider is used.
 while read -r service operation fields; do
+    if [[ $s3_only == true && $service != s3api ]]; then continue; fi
     executable=false
     missing='[]'
     if model=$("${offline[@]}" --no-cli-pager --no-sign-request --region us-east-1 "$service" "$operation" \
-        --generate-cli-skeleton input 2>"$work/error") && jq -e 'type == "object"' <<< "$model" >/dev/null; then
+        --generate-cli-skeleton input 2>"$work/error") && jq -se 'length==1 and (.[0]|type=="object")' <<< "$model" >/dev/null; then
         executable=true
         missing=$(jq -cn --arg fields "$fields" --argjson model "$model" '
           [$fields | split(" ")[] | select(length>0) | . as $field |

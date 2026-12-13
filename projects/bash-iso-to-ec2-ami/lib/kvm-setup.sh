@@ -33,13 +33,21 @@ kvm_setup_cpuinfo() { cat /proc/cpuinfo; }
 kvm_setup_module_loaded() { [[ -d /sys/module/$1 ]]; }
 kvm_setup_device_number() { cat /sys/class/misc/kvm/dev; }
 kvm_setup_device_stat() {
-    [[ -c /dev/kvm && ! -L /dev/kvm ]] || return 1
-    stat -c '%Hr:%Lr %u %g %a' -- /dev/kvm
+    local path=$1 raw major minor
+    local pattern='^([0-9a-fA-F]{1,8}):([0-9a-fA-F]{1,8}) ([0-9]+) ([0-9]+) ([0-7]{3,4})$'
+    [[ -c $path && ! -L $path ]] || return 1
+    # GNU stat 8.32 can return success with unknown decimal directives.
+    # Read the device type in hexadecimal, then compare with decimal sysfs.
+    raw=$(stat -c '%t:%T %u %g %a' -- "$path") || return 1
+    [[ $raw =~ $pattern ]] || return 1
+    major=$((16#${BASH_REMATCH[1]}))
+    minor=$((16#${BASH_REMATCH[2]}))
+    printf '%d:%d %s %s %s\n' "$major" "$minor" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}"
 }
 
 kvm_setup_device() {
     local node major_minor owner gid mode number
-    node=$(kvm_setup_device_stat) || return 1
+    node=$(kvm_setup_device_stat /dev/kvm) || return 1
     read -r major_minor owner gid mode <<< "$node"
     number=$(kvm_setup_device_number) || return 1
     [[ $number =~ ^[0-9]+:[0-9]+$ && $major_minor == "$number" && $owner == 0 &&

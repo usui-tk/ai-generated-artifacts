@@ -600,3 +600,46 @@ function test_host_check_rejects_kernel_overrides_even_with_permissive_exception
     done
     [[ $(builder_calls aws) == '[]' && $(builder_calls qemu-system-x86_64) == '[]' ]]
 }
+
+# Only coreutils queries differ from the shared mock. Keep AWS provenance checks.
+mock_single_provider() {
+    mkdir "$ROOT/saved"
+    mv -- "$ROOT/bin/rpm" "$ROOT/saved/rpm"
+    cat > "$ROOT/bin/rpm" <<'RPM'
+#!/usr/bin/env bash
+if [[ $1 == -qf && ${!#} != */aws ]]; then
+    printf '%s\n' "${MOCK_CORE_OWNER:-coreutils-single}"
+    exit 0
+fi
+if [[ $1 == -q && ${!#} == coreutils ]]; then exit 1; fi
+exec "$MOCK_TEST_DIR/saved/rpm" "$@"
+RPM
+    chmod +x "$ROOT/bin/rpm"
+}
+
+function test_host_check_verifies_alternate_and_plan_avoids_conflict { #@test
+    builder_sandbox_setup
+    mock_single_provider
+    run --separate-stderr builder_check_host
+    [[ $status -eq 0 ]]
+    jq -e '.ready and .coreutils_provider=="coreutils-single" and
+        any(.packages[]; .name=="coreutils-single" and .installed and (.nevra|startswith("coreutils-single-")))' <<< "$output"
+    run --separate-stderr builder_execute "${SANDBOX[@]}" bash "$CLI" host-plan --host-profile "$HOST_PROFILE_ID"
+    [[ $status -eq 0 ]]
+    jq -e '.provision.rpm_install_argv | length>4 and index("coreutils")==null and index("coreutils-single")==null' <<< "$output"
+    [[ $(builder_calls dnf) == '[]' ]]
+}
+
+function test_host_check_rejects_broken_or_missing_alternate { #@test
+    builder_sandbox_setup
+    mock_single_provider
+    export MOCK_CORE_OWNER=unexpected
+    run --separate-stderr builder_check_host
+    [[ $status -ne 0 ]]
+    jq -e '.ready==false and (.blockers|index("coreutils-alternate-unusable")!=null)' <<< "$output"
+    unset MOCK_CORE_OWNER
+    export MOCK_MISSING_PACKAGE=coreutils-single
+    run --separate-stderr builder_check_host
+    [[ $status -ne 0 ]]
+    jq -e '.ready==false and (.blockers|index("missing-package:coreutils")!=null)' <<< "$output"
+}

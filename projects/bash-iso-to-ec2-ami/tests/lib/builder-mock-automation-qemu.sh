@@ -22,7 +22,11 @@ if [[ $* == '-netdev help' ]]; then
 fi
 
 if [[ $* == '-device help' ]]; then
-    printf '%s\n' 'name "nvme", bus PCI'
+    case ${MOCK_DEVICE_LIST:-normal} in
+        limited) printf '%s\n' 'name "nvme-ns", bus nvme-bus' 'name "virtio-blk-pci", bus PCI' ;;
+        unknown) exit 1 ;;
+        *) printf '%s\n' 'name "nvme", bus PCI' ;;
+    esac
     exit 0
 fi
 if [[ " $* " == *' -qmp stdio '* ]]; then

@@ -65,6 +65,10 @@ x86_64 のビルドホストに Nested KVM を用意します。ホスト検査�
 
 **1. Amazon Linux 2023 → Oracle Linux 10.3**　ビルドに使うローカルユーザーを指定し、1 行ずつ実行します。計画では変更しません。適用時に、指定ユーザーの権限で EC2 の設定確認と一時 VM の起動試験を実施します。`nested_kvm.provisioning.relogin_required` が `true` なら、3 行目の前に再ログインします。
 
+第 1 ホストで適用前に `rpm -q coreutils coreutils-single` を 1 回実行し、両方の表示と終了値、適用時の標準エラーを保存します。片方が未導入でも照会は非 0 になり得ます。jq の追加前に計画を実行します。このプロファイルでは導入済みの `coreutils-single` が 8 コマンドを提供し、すべて実行できる場合に利用します。適用後に `coreutils_provider` を確認します。強制的なパッケージの入替えは行いません。
+
+両ホストとも、新しいホストイメージまたは管理者が承認した新しいリポジトリを使います。`--kvm-user` 付きの適用時には、アップロード用 CLI で S3 の 10 操作をオフライン検査します。EC2 照会用の補助 CLI で S3 の機能不足は補えません。Nested KVM 検査では QEMU の PCI NVMe 対応も調べます。`qemu-nvme-model-unavailable` が出たホストでは停止し、QEMU パッケージを確認します。KVM とファームウェアの実動作検査は引き続き必須です。
+
 ```bash
 ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --plan --allow-selinux-permissive --kvm-user ec2-user
 sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allow-selinux-permissive --kvm-user ec2-user
@@ -83,6 +87,8 @@ sudo ./tools/setup-build-host.sh --host-profile amazon-linux/2023 --apply --allo
 終了値 0、`success: true`、`ami_available: true`、`launch_permissions_verified: true` を確認し、`ami_id` と `run_id` を控えます。その AMI から同一アカウント・リージョンに **新しいビルドホスト** を起動します。UEFI、Nested Virtualization、IMDSv2 必須、ビルド用インスタンスプロファイル、十分なディスクを指定します。元のディスクは 16 GiB です。ルート拡張後の空き容量を確認するか、専用データ領域を用意し、`cloud-user` で接続してください。ホストの起動は管理者の作業です。smoke 用インスタンスは流用しません。
 
 **2. 上記の Oracle Linux ホスト → Azure Linux 4.0**　初回起動処理が完了したら、Enforcing のまま次を順に実行します。グループ変更後は 3 行目の前に再ログインしてください。
+
+第 2 ホストで初期化後に `cloud-init status --long` を 1 回保存します。処理の完了と EC2 データソースの使用を別々に確認します。
 
 ```bash
 ./tools/setup-build-host.sh --host-profile oracle-linux/10 --plan --kvm-user cloud-user --verify-default-kernel
@@ -287,7 +293,7 @@ tools/prepare-disk-input.sh --profile photon-os/5.0 \
 | 公式ゲストコンテナ | `bash tests/oci-run-guest.sh --list` | Oracle／Azure のテスト行列。Photon の公式 OCI ユーザーランドでの確認結果は試験資料を参照。[コンテナ検証](TESTING.md#official-guest-container-qualification) |
 | イメージとゲストの適格性確認 | EC2 ビルドおよびスモークテスト手順 | AWS で明示的に実行し、エビデンスは外部に保存 |
 
-本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.18.1 は、第 1 ホストの SELinux 条件、ベンダー警告、回帰テストの実行環境を修正した候補版です。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
+本プロジェクトはリポジトリの sandbox 段階にあります。バージョン 0.18.3 は GNU stat 8.32 への対応を引き継ぎ、jq 1.8 での登録時の照合、Azure Linux の署名済み ISO の固定値と VM 向けパッケージ選択を修正しました。Nested KVM と AWS の実環境受入は、対象コミット SHA を記録した証跡で確認します。[検証状況](TESTING.md#verification-status-summary)
 
 ## ChatGPT Work と QEMU による検証
 

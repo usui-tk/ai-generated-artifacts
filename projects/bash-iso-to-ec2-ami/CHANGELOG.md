@@ -18,6 +18,22 @@ This CHANGELOG is **English only** per the repository-wide
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-13
+
+### Fixed
+
+- Recognize a verified `coreutils-single` provider on AL2023. Check the S3 model of the primary CLI during host qualification and identify QEMU builds without PCI NVMe before media acquisition.
+- Isolate standalone host checks from inherited firmware paths and repository network settings.
+- Bind snapshot and image records before boolean tests to retain ownership, count, tags and privacy checks across jq 1.7 and 1.8.
+- Refresh the signed Azure Linux 4 ISO digest and size. Keep the full coreutils and libcurl packages from the installer. Apply all five VM mappings in the OCI test, starting with the release identity.
+
+## [0.18.2] - 2026-12-13
+
+### Fixed
+
+- Read hexadecimal device numbers on Amazon Linux 2023 with GNU stat 8.32. Convert them to decimal for the kernel check to avoid rejecting a valid KVM device during host setup.
+- Test the actual metadata reader, conversion and malformed responses. Record package provenance before setup and cloud-init details on the second host.
+
 ## [0.18.1] - 2026-12-12
 
 ### Fixed

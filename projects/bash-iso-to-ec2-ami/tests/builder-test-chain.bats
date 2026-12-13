@@ -388,3 +388,59 @@ function test_chain_first_host_records_enforcing_even_when_permissive_allowed { 
     run '!' --separate-stderr chain_build --preset al2023-ol10 --run-id optional-mode --allow-selinux-permissive
     [[ $stderr == *'Recorded EC2 host identity changed'* ]]
 }
+
+# bats test_tags=regression,builder,aws
+function test_chain_nvme_namespace_alone_cannot_qualify_a_host { #@test
+    chain_host al2023-ol10
+    export MOCK_DEVICE_LIST=limited
+    run '!' --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
+    jq -e '.ready==false and .qemu_nvme_model==false and .nested_kvm.runtime==null
+        and (.blockers|index("qemu-nvme-model-unavailable")!=null)' <<< "$output"
+    run '!' --separate-stderr chain_build --preset al2023-ol10 --run-id failed-model --allow-selinux-permissive
+    [[ $stderr == *'qemu-nvme-model-unavailable'* ]]
+    [[ ! -e $ROOT/bin/process.json && ! -e $ROOT/requests ]]
+    [[ ! -e $ROOT/aws.json ]]
+}
+
+# bats test_tags=regression,builder,aws
+function test_chain_unknown_device_listing_still_requires_real_probe { #@test
+    chain_host al2023-ol10
+    export MOCK_DEVICE_LIST=unknown
+    echo disabled > "$ROOT/bin/scenario"
+    run '!' --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
+    jq -e '.ready==false and .qemu_nvme_model==null and .nested_kvm.runtime.passed==false
+        and (.blockers|index("kvm-not-enabled")!=null)' <<< "$output"
+    chain_no_publication
+}
+
+# bats test_tags=regression,builder,aws
+function test_chain_uses_only_a_profile_approved_alternate_nvme_binary { #@test
+    local profile="$STAGE/profiles/oracle-linux-10/host.json" limited="$ROOT/bin/reduced-qemu"
+    chain_host ol10-azure4 ami-00000000000000001
+    cat > "$limited" <<'LIMITED'
+#!/usr/bin/env bash
+[[ $* == '-device help' ]] || exit 99
+printf '%s\n' 'name "virtio-blk-pci", bus PCI'
+LIMITED
+    chmod 755 "$limited"
+    jq --arg reduced "$limited" '.paths.qemu_system=[$reduced]+.paths.qemu_system' "$profile" > "$profile.next"
+    mv "$profile.next" "$profile"
+    run -0 --separate-stderr chain_host_check oracle-linux/10
+    jq -e --arg exe "$ROOT/bin/qemu-system-x86_64" '.ready and .qemu_nvme_model and .qemu_system==$exe
+        and .nested_kvm.runtime.passed and .nested_kvm.runtime.nvme_read_bytes>0' <<< "$output"
+    chain_no_publication
+}
+
+# bats test_tags=regression,builder,aws
+function test_chain_host_check_ignores_inherited_firmware_and_network_overrides { #@test
+    chain_host al2023-ol10
+    export OVMF_CODE="$ROOT/foreign-code.fd" OVMF_VARS="$ROOT/foreign-vars.fd" REPOSITORY_UPDATES=false
+    printf 'foreign firmware' > "$OVMF_CODE"
+    printf 'foreign variables' > "$OVMF_VARS"
+    run -0 --separate-stderr chain_host_check amazon-linux/2023 --allow-selinux-permissive
+    jq -e '.ready and .nested_kvm.runtime.passed and .network.required=="repository"
+        and (.firmware.ovmf_code|startswith("/usr/share/"))
+        and (.firmware.ovmf_vars|startswith("/usr/share/"))' <<< "$output"
+    [[ $(< "$OVMF_VARS") == 'foreign variables' ]]
+    chain_no_publication
+}
