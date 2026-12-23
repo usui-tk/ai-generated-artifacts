@@ -1,19 +1,19 @@
 # Reconciliation report (regenerated - do not hand-edit)
 
-- coldloop 1.0.0 / DuckDB 2.0.1 / generated 20261222T182355Z (UTC)
-- observation files: 346 / proposals appended this run: 0 / open: 3
+- coldloop 1.0.0 / DuckDB 2.0.1 / generated 20261223T182404Z (UTC)
+- observation files: 348 / proposals appended this run: 0 / open: 3
 
 ## Totals by drift status
 
-- `drift`: 411
-- `forked-frozen`: 692
-- `match`: 37303
-- `n/a`: 1335
+- `drift`: 414
+- `forked-frozen`: 696
+- `match`: 37518
+- `n/a`: 1343
 
 ## Drift rows (unit x status, drift only)
 
 | unit_id | count |
 |:--|--:|
-| `pwsh.helper.debugtrace-writejsonlline` | 137 |
-| `pwsh.helper.enable-debugtracefileoutput` | 137 |
-| `pwsh.helper.start-debugtrace` | 137 |
+| `pwsh.helper.debugtrace-writejsonlline` | 138 |
+| `pwsh.helper.enable-debugtracefileoutput` | 138 |
+| `pwsh.helper.start-debugtrace` | 138 |
